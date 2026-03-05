@@ -1,0 +1,78 @@
+import { useState } from 'react'
+import { Link } from '@tanstack/react-router'
+import { type ColumnDef } from '@tanstack/react-table'
+import { Eye, MoreHorizontal } from 'lucide-react'
+import { DataTable } from '@/components/common/DataTable'
+import { StatusBadge } from '@/components/common/StatusBadge'
+import { CountdownTimer } from '@/components/common/CountdownTimer'
+import { Button } from '@/components/ui/button'
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { paiseToRupees, formatDate, formatWeight } from '@/lib/formatters'
+import { MOCK_PARCELS, type Parcel } from '@/graphql/queries/parcels'
+
+const columns: ColumnDef<Parcel, unknown>[] = [
+  { accessorKey: 'awb', header: 'AWB', cell: ({ row }) => <span className="font-mono text-xs">{row.original.awb}</span> },
+  { accessorKey: 'shipmentStatus', header: 'Status', cell: ({ row }) => <StatusBadge status={row.original.shipmentStatus} /> },
+  { accessorKey: 'legType', header: 'Leg', cell: ({ row }) => <span className="text-xs">{row.original.legType.replace('_', ' ')}</span> },
+  { accessorKey: 'riderName', header: 'Rider', cell: ({ row }) => row.original.riderName || <span className="text-muted-foreground text-xs">Unassigned</span> },
+  { accessorKey: 'paymentMode', header: 'Payment', cell: ({ row }) => (
+    <div className="text-xs">
+      <span>{row.original.paymentMode}</span>
+      {row.original.codAmount > 0 && <span className="ml-1 text-muted-foreground">{paiseToRupees(row.original.codAmount)}</span>}
+    </div>
+  )},
+  { accessorKey: 'weight', header: 'Weight', cell: ({ row }) => <span className="text-xs">{formatWeight(row.original.weight)}</span> },
+  { accessorKey: 'createdAt', header: 'Created', cell: ({ row }) => <span className="text-xs">{formatDate(row.original.createdAt)}</span> },
+  { accessorKey: 'slaAt', header: 'SLA', cell: ({ row }) => <CountdownTimer targetDate={row.original.slaAt} /> },
+  {
+    id: 'actions', header: '', cell: ({ row }) => (
+      <div className="flex items-center gap-1">
+        <Link to="/parcels/$orderId" params={{ orderId: row.original.orderId }}>
+          <Button variant="ghost" size="icon" className="h-7 w-7"><Eye className="h-3.5 w-3.5" /></Button>
+        </Link>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="ghost" size="icon" className="h-7 w-7"><MoreHorizontal className="h-3.5 w-3.5" /></Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem>Ingest Scan</DropdownMenuItem>
+            <DropdownMenuItem>Assign Rider</DropdownMenuItem>
+            <DropdownMenuItem>Weight Check</DropdownMenuItem>
+            <DropdownMenuItem className="text-red-600">Initiate RTO</DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
+    ),
+  },
+]
+
+export default function ParcelListPage() {
+  const [tab, setTab] = useState('all')
+
+  const filtered = tab === 'all' ? MOCK_PARCELS
+    : tab === 'at_hub' ? MOCK_PARCELS.filter((p) => p.shipmentStatus.includes('HUB'))
+    : tab === 'ofd' ? MOCK_PARCELS.filter((p) => p.shipmentStatus === 'OUT_FOR_DELIVERY')
+    : tab === 'failed' ? MOCK_PARCELS.filter((p) => ['DELIVERY_FAILED', 'RTO_IN_PROGRESS', 'NDR_OPEN'].includes(p.shipmentStatus))
+    : MOCK_PARCELS
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-2xl font-bold">Parcels</h1>
+        <p className="text-muted-foreground">All parcels assigned to your franchise</p>
+      </div>
+
+      <Tabs value={tab} onValueChange={setTab}>
+        <TabsList>
+          <TabsTrigger value="all">All ({MOCK_PARCELS.length})</TabsTrigger>
+          <TabsTrigger value="at_hub">At Hub</TabsTrigger>
+          <TabsTrigger value="ofd">Out for Delivery</TabsTrigger>
+          <TabsTrigger value="failed">Failed / NDR</TabsTrigger>
+        </TabsList>
+      </Tabs>
+
+      <DataTable columns={columns} data={filtered} searchKey="awb" searchPlaceholder="Search by AWB..." />
+    </div>
+  )
+}

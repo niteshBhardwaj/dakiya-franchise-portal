@@ -1,0 +1,118 @@
+import { useParams, Link } from '@tanstack/react-router'
+import { ArrowLeft, Phone, Mail, MapPin } from 'lucide-react'
+import { RadialBarChart, RadialBar, ResponsiveContainer } from 'recharts'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Button } from '@/components/ui/button'
+import { Badge } from '@/components/ui/badge'
+import { Progress } from '@/components/ui/progress'
+import { StatusBadge } from '@/components/common/StatusBadge'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { paiseToRupees, formatTimeAgo } from '@/lib/formatters'
+import { MOCK_RIDERS } from '@/graphql/queries/riders'
+
+const MOCK_ASSIGNMENTS = [
+  { legId: 'l10', orderId: 'ORD010', awb: 'DKY100010', legType: 'LAST_MILE', status: 'IN_PROGRESS', fromNode: 'Delhi North SC', toNode: 'Customer - Rohini' },
+  { legId: 'l11', orderId: 'ORD011', awb: 'DKY100011', legType: 'LAST_MILE', status: 'IN_PROGRESS', fromNode: 'Delhi North SC', toNode: 'Customer - Pitampura' },
+]
+
+export default function RiderDetailPage() {
+  const { riderId } = useParams({ strict: false })
+  const rider = MOCK_RIDERS.find((r) => r.id === riderId) ?? MOCK_RIDERS[0]
+  const codPct = Math.round((rider.pendingCodDebt / rider.maxDailyCodLimit) * 100)
+
+  const gaugeData = [{ name: 'score', value: rider.performanceScore, fill: rider.performanceScore >= 90 ? '#22c55e' : rider.performanceScore >= 80 ? '#3b82f6' : '#eab308' }]
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center gap-4">
+        <Link to="/riders"><Button variant="ghost" size="icon"><ArrowLeft className="h-4 w-4" /></Button></Link>
+        <div>
+          <h1 className="text-2xl font-bold">{rider.name}</h1>
+          <p className="text-muted-foreground font-mono">{rider.code}</p>
+        </div>
+        <StatusBadge status={rider.status} type="rider" className="ml-auto text-sm px-3 py-1" />
+      </div>
+
+      <div className="grid gap-6 lg:grid-cols-3">
+        <Card>
+          <CardHeader><CardTitle className="text-base">Profile</CardTitle></CardHeader>
+          <CardContent className="space-y-3 text-sm">
+            <div className="flex items-center gap-2"><Phone className="h-3.5 w-3.5 text-muted-foreground" /> {rider.phone}</div>
+            <div className="flex items-center gap-2"><Mail className="h-3.5 w-3.5 text-muted-foreground" /> {rider.name.toLowerCase().replace(' ', '.')}@rider.dakiya.com</div>
+            <div className="flex items-center gap-2"><MapPin className="h-3.5 w-3.5 text-muted-foreground" /> Last seen {rider.lastLocationAt ? formatTimeAgo(rider.lastLocationAt) : 'N/A'}</div>
+            <div className="flex gap-2 pt-2">
+              <Badge variant="outline">{rider.partyType}</Badge>
+              <Badge variant="secondary">FRANCHISE</Badge>
+              <Badge variant="success">KYC Verified</Badge>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader><CardTitle className="text-base">Performance</CardTitle></CardHeader>
+          <CardContent>
+            <div className="flex items-center gap-4">
+              <ResponsiveContainer width={100} height={100}>
+                <RadialBarChart innerRadius="70%" outerRadius="100%" data={gaugeData} startAngle={90} endAngle={-270}>
+                  <RadialBar dataKey="value" cornerRadius={10} background />
+                </RadialBarChart>
+              </ResponsiveContainer>
+              <div className="space-y-1 text-sm">
+                <p className="text-2xl font-bold">{rider.performanceScore}</p>
+                <p className="text-muted-foreground">Performance Score</p>
+                <p>⭐ {rider.customerRating} rating</p>
+                <p className="text-xs text-muted-foreground">{rider.firstAttemptSuccessRate ?? 0}% first attempt | {rider.averageDeliveryMinutes ?? 0} min avg</p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader><CardTitle className="text-base">COD Status</CardTitle></CardHeader>
+          <CardContent className="space-y-3">
+            <div>
+              <div className="flex justify-between text-sm mb-1">
+                <p className="text-muted-foreground">Pending Debt</p>
+                <span className={`font-medium ${codPct > 80 ? 'text-red-600' : ''}`}>{paiseToRupees(rider.pendingCodDebt)}</span>
+              </div>
+              <Progress value={codPct} className={codPct > 80 ? '[&>div]:bg-red-500' : ''} />
+              <p className="text-xs text-muted-foreground mt-1">{codPct}% of {paiseToRupees(rider.maxDailyCodLimit)} daily limit</p>
+            </div>
+            <Button size="sm" variant="outline" className="w-full">Process COD Handover</Button>
+          </CardContent>
+        </Card>
+      </div>
+
+      <Card>
+        <CardHeader><CardTitle className="text-base">Active Assignments</CardTitle></CardHeader>
+        <CardContent>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>AWB</TableHead>
+                <TableHead>Type</TableHead>
+                <TableHead>From</TableHead>
+                <TableHead>To</TableHead>
+                <TableHead>Status</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {MOCK_ASSIGNMENTS.map((a) => (
+                <TableRow key={a.legId}>
+                  <TableCell className="font-mono text-xs">{a.awb}</TableCell>
+                  <TableCell><span className="text-xs">{a.legType.replace('_', ' ')}</span></TableCell>
+                  <TableCell className="text-xs">{a.fromNode}</TableCell>
+                  <TableCell className="text-xs">{a.toNode}</TableCell>
+                  <TableCell><StatusBadge status={a.status} /></TableCell>
+                </TableRow>
+              ))}
+              {MOCK_ASSIGNMENTS.length === 0 && (
+                <TableRow><TableCell colSpan={5} className="text-center text-muted-foreground h-16">No active assignments</TableCell></TableRow>
+              )}
+            </TableBody>
+          </Table>
+        </CardContent>
+      </Card>
+    </div>
+  )
+}
