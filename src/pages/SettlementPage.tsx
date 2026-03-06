@@ -1,17 +1,14 @@
+import { useQuery } from '@apollo/client/react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Badge } from '@/components/ui/badge'
 import { paiseToRupees, formatDate } from '@/lib/formatters'
-
-const MOCK_PAYOUTS = [
-  { id: 'p1', date: '2026-02-25', amount: 2200000, status: 'COMPLETED', reference: 'PAY-20260225-001', method: 'NEFT' },
-  { id: 'p2', date: '2026-02-18', amount: 2800000, status: 'COMPLETED', reference: 'PAY-20260218-001', method: 'NEFT' },
-  { id: 'p3', date: '2026-02-11', amount: 1900000, status: 'COMPLETED', reference: 'PAY-20260211-001', method: 'NEFT' },
-  { id: 'p4', date: '2026-02-04', amount: 3100000, status: 'COMPLETED', reference: 'PAY-20260204-001', method: 'NEFT' },
-]
+import { GET_SETTLEMENT_PAYOUTS, MOCK_SETTLEMENT_PAYOUTS, type SettlementPayout } from '@/graphql/queries/wallet'
 
 export default function SettlementPage() {
-  const totalPaid = MOCK_PAYOUTS.reduce((s, p) => s + p.amount, 0)
+  const { data } = useQuery<{ getSettlementPayouts: SettlementPayout[] }>(GET_SETTLEMENT_PAYOUTS)
+  const payouts = data?.getSettlementPayouts ?? MOCK_SETTLEMENT_PAYOUTS
+  const totalPaid = payouts.reduce((s, p) => s + p.amount, 0)
 
   return (
     <div className="space-y-6">
@@ -25,7 +22,7 @@ export default function SettlementPage() {
           <CardContent className="p-6">
             <p className="text-sm text-muted-foreground">Total Paid Out (This Month)</p>
             <p className="text-3xl font-bold text-green-600 mt-1">{paiseToRupees(totalPaid)}</p>
-            <p className="text-xs text-muted-foreground mt-1">{MOCK_PAYOUTS.length} payouts</p>
+            <p className="text-xs text-muted-foreground mt-1">{payouts.length} payouts</p>
           </CardContent>
         </Card>
         <Card>
@@ -51,7 +48,7 @@ export default function SettlementPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {MOCK_PAYOUTS.map((p) => (
+              {payouts.map((p) => (
                 <TableRow key={p.id}>
                   <TableCell>{formatDate(p.date)}</TableCell>
                   <TableCell className="font-medium text-green-600">{paiseToRupees(p.amount)}</TableCell>

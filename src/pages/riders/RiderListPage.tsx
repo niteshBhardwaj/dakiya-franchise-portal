@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useQuery } from '@apollo/client/react'
 import { Link } from '@tanstack/react-router'
 import { type ColumnDef } from '@tanstack/react-table'
 import { Eye, Plus } from 'lucide-react'
@@ -7,7 +8,7 @@ import { StatusBadge } from '@/components/common/StatusBadge'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { paiseToRupees, formatTimeAgo } from '@/lib/formatters'
-import { MOCK_RIDERS, type Rider } from '@/graphql/queries/riders'
+import { LIST_RIDERS, MOCK_RIDERS, type Rider } from '@/graphql/queries/riders'
 
 const columns: ColumnDef<Rider, unknown>[] = [
   { accessorKey: 'code', header: 'Code', cell: ({ row }) => <span className="font-mono text-xs">{row.original.code}</span> },
@@ -36,7 +37,10 @@ const columns: ColumnDef<Rider, unknown>[] = [
 
 export default function RiderListPage() {
   const [tab, setTab] = useState('all')
-  const filtered = tab === 'all' ? MOCK_RIDERS : MOCK_RIDERS.filter((r) => r.status === tab.toUpperCase())
+
+  const { data } = useQuery<{ listRiders: Rider[] }>(LIST_RIDERS, { variables: { request: {} } })
+  const riders = data?.listRiders ?? MOCK_RIDERS
+  const filtered = tab === 'all' ? riders : riders.filter((r) => r.status === tab.toUpperCase())
 
   return (
     <div className="space-y-6">
@@ -52,7 +56,7 @@ export default function RiderListPage() {
 
       <Tabs value={tab} onValueChange={setTab}>
         <TabsList>
-          <TabsTrigger value="all">All ({MOCK_RIDERS.length})</TabsTrigger>
+          <TabsTrigger value="all">All ({riders.length})</TabsTrigger>
           <TabsTrigger value="available">Online</TabsTrigger>
           <TabsTrigger value="on_trip">On Trip</TabsTrigger>
           <TabsTrigger value="offline">Offline</TabsTrigger>

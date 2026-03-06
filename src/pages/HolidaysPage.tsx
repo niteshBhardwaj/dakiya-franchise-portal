@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useMutation, useQuery } from '@apollo/client/react'
 import { CalendarDays, Plus, Trash2 } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -7,6 +8,8 @@ import { Label } from '@/components/ui/label'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { ConfirmDialog } from '@/components/common/ConfirmDialog'
 import { formatDate } from '@/lib/formatters'
+import { ADD_FRANCHISE_HOLIDAY, GET_FRANCHISE_HOLIDAYS, REMOVE_FRANCHISE_HOLIDAY } from '@/graphql/mutations/override'
+import { useAuth } from '@/hooks/useAuth'
 import toast from 'react-hot-toast'
 
 interface Holiday {
@@ -24,22 +27,57 @@ const INITIAL_HOLIDAYS: Holiday[] = [
 ]
 
 export default function HolidaysPage() {
-  const [holidays, setHolidays] = useState<Holiday[]>(INITIAL_HOLIDAYS)
+  const { user } = useAuth()
+  const franchiseId = user?.franchiseId || 'fr_001'
+
   const [newDate, setNewDate] = useState('')
   const [newReason, setNewReason] = useState('')
   const [deleteId, setDeleteId] = useState<string | null>(null)
+  const { data, refetch } = useQuery<{ getFranchiseHolidays: Array<{ id: string; date: string; reason: string }> }>(GET_FRANCHISE_HOLIDAYS, {
+    variables: { franchiseId },
+  })
+  const [addHolidayMutation] = useMutation(ADD_FRANCHISE_HOLIDAY)
+  const [removeHolidayMutation] = useMutation(REMOVE_FRANCHISE_HOLIDAY)
 
-  const handleAdd = () => {
+  const displayHolidays = data?.getFranchiseHolidays
+    ? data.getFranchiseHolidays.map((h) => ({ id: h.id, date: h.date, reason: h.reason }))
+    : INITIAL_HOLIDAYS
+
+  const handleAdd = async () => {
     if (!newDate || !newReason) { toast.error('Enter date and reason'); return }
-    setHolidays([...holidays, { id: `h${Date.now()}`, date: newDate, reason: newReason }])
+
+    try {
+      await addHolidayMutation({
+        variables: {
+          request: {
+            franchiseId,
+            date: newDate,
+            reason: newReason,
+          },
+        },
+      })
+      await refetch()
+    } catch {
+      toast.error('Failed to add holiday')
+      return
+    }
+
     setNewDate('')
     setNewReason('')
     toast.success('Holiday added')
   }
 
-  const handleDelete = () => {
+  const handleDelete = async () => {
     if (!deleteId) return
-    setHolidays(holidays.filter((h) => h.id !== deleteId))
+
+    try {
+      await removeHolidayMutation({ variables: { request: { id: deleteId } } })
+      await refetch()
+    } catch {
+      toast.error('Failed to remove holiday')
+      return
+    }
+
     setDeleteId(null)
     toast.success('Holiday removed')
   }
@@ -69,7 +107,7 @@ export default function HolidaysPage() {
       </Card>
 
       <Card className="max-w-2xl">
-        <CardHeader><CardTitle className="text-base">Holidays ({holidays.length})</CardTitle></CardHeader>
+        <CardHeader><CardTitle className="text-base">Holidays ({displayHolidays.length})</CardTitle></CardHeader>
         <CardContent>
           <Table>
             <TableHeader>
@@ -80,7 +118,7 @@ export default function HolidaysPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {holidays.sort((a, b) => a.date.localeCompare(b.date)).map((h) => (
+              {[...displayHolidays].sort((a, b) => a.date.localeCompare(b.date)).map((h) => (
                 <TableRow key={h.id}>
                   <TableCell>{formatDate(h.date)}</TableCell>
                   <TableCell>{h.reason}</TableCell>

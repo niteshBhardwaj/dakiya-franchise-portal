@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useQuery } from '@apollo/client/react'
 import { Link } from '@tanstack/react-router'
 import { type ColumnDef } from '@tanstack/react-table'
 import { Eye, MoreHorizontal } from 'lucide-react'
@@ -9,7 +10,7 @@ import { Button } from '@/components/ui/button'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { paiseToRupees, formatDate, formatWeight } from '@/lib/formatters'
-import { MOCK_PARCELS, type Parcel } from '@/graphql/queries/parcels'
+import { LIST_FRANCHISE_PARCELS, MOCK_PARCELS, type Parcel } from '@/graphql/queries/parcels'
 
 const columns: ColumnDef<Parcel, unknown>[] = [
   { accessorKey: 'awb', header: 'AWB', cell: ({ row }) => <span className="font-mono text-xs">{row.original.awb}</span> },
@@ -49,12 +50,14 @@ const columns: ColumnDef<Parcel, unknown>[] = [
 
 export default function ParcelListPage() {
   const [tab, setTab] = useState('all')
+  const { data } = useQuery<{ listFranchiseParcels: Parcel[] }>(LIST_FRANCHISE_PARCELS)
+  const parcels = data?.listFranchiseParcels ?? MOCK_PARCELS
 
-  const filtered = tab === 'all' ? MOCK_PARCELS
-    : tab === 'at_hub' ? MOCK_PARCELS.filter((p) => p.shipmentStatus.includes('HUB'))
-    : tab === 'ofd' ? MOCK_PARCELS.filter((p) => p.shipmentStatus === 'OUT_FOR_DELIVERY')
-    : tab === 'failed' ? MOCK_PARCELS.filter((p) => ['DELIVERY_FAILED', 'RTO_IN_PROGRESS', 'NDR_OPEN'].includes(p.shipmentStatus))
-    : MOCK_PARCELS
+  const filtered = tab === 'all' ? parcels
+    : tab === 'at_hub' ? parcels.filter((p) => p.shipmentStatus.includes('HUB'))
+    : tab === 'ofd' ? parcels.filter((p) => p.shipmentStatus === 'OUT_FOR_DELIVERY')
+    : tab === 'failed' ? parcels.filter((p) => ['DELIVERY_FAILED', 'RTO_IN_PROGRESS', 'NDR_OPEN'].includes(p.shipmentStatus))
+    : parcels
 
   return (
     <div className="space-y-6">
@@ -65,7 +68,7 @@ export default function ParcelListPage() {
 
       <Tabs value={tab} onValueChange={setTab}>
         <TabsList>
-          <TabsTrigger value="all">All ({MOCK_PARCELS.length})</TabsTrigger>
+          <TabsTrigger value="all">All ({parcels.length})</TabsTrigger>
           <TabsTrigger value="at_hub">At Hub</TabsTrigger>
           <TabsTrigger value="ofd">Out for Delivery</TabsTrigger>
           <TabsTrigger value="failed">Failed / NDR</TabsTrigger>

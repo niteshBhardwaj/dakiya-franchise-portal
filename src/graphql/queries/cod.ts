@@ -1,5 +1,24 @@
 import { gql } from '@apollo/client'
 
+export const GET_COD_PENDING_RIDERS = gql`
+  query GetCodPendingRiders {
+    getCodPendingRiders {
+      riderId
+      riderName
+      riderCode
+      pendingAmount
+      orderCount
+      dailyLimit
+      orders {
+        orderId
+        awb
+        codAmount
+        deliveredAt
+      }
+    }
+  }
+`
+
 export const GET_PENDING_COD_HANDOVERS = gql`
   query GetPendingCodHandovers($franchiseId: String!) {
     getPendingCodHandovers(franchiseId: $franchiseId) {

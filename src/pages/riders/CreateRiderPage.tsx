@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useMutation } from '@apollo/client/react'
 import { useNavigate, Link } from '@tanstack/react-router'
 import { ArrowLeft } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -6,9 +7,13 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { CREATE_RIDER } from '@/graphql/mutations/riders'
+import { useAuth } from '@/hooks/useAuth'
 import toast from 'react-hot-toast'
 
 export default function CreateRiderPage() {
+  const { user } = useAuth()
+  const [createRider] = useMutation(CREATE_RIDER)
   const navigate = useNavigate()
   const [form, setForm] = useState({
     code: '', name: '', phone: '', email: '', password: '', vehicleType: 'Bike', partyType: 'FRANCHISE', maxDailyCod: '15000',
@@ -16,7 +21,7 @@ export default function CreateRiderPage() {
 
   const update = (key: string, value: string) => setForm({ ...form, [key]: value })
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!form.code || !form.name || !form.phone || !form.password) {
       toast.error('Please fill all required fields')
@@ -30,8 +35,26 @@ export default function CreateRiderPage() {
       toast.error('Password must be at least 6 characters')
       return
     }
-    toast.success(`Rider ${form.name} created successfully`)
-    navigate({ to: '/riders' })
+    try {
+      await createRider({
+        variables: {
+          request: {
+            code: form.code,
+            name: form.name,
+            phone: form.phone,
+            email: form.email || null,
+            password: form.password,
+            partyType: form.partyType,
+            franchiseId: user?.franchiseId || 'fr_001',
+            maxDailyCodLimit: Number(form.maxDailyCod) * 100,
+          },
+        },
+      })
+      toast.success(`Rider ${form.name} created successfully`)
+      navigate({ to: '/riders' })
+    } catch {
+      toast.error('Failed to create rider')
+    }
   }
 
   return (

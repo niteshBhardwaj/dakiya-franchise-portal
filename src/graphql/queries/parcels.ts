@@ -1,5 +1,26 @@
 import { gql } from '@apollo/client'
 
+export const LIST_FRANCHISE_PARCELS = gql`
+  query ListFranchiseParcels {
+    listFranchiseParcels {
+      id
+      orderId
+      awb
+      shipmentStatus
+      orderStatus
+      legType
+      riderName
+      riderId
+      paymentMode
+      codAmount
+      weight
+      chargeWeight
+      createdAt
+      slaAt
+    }
+  }
+`
+
 // Note: listFranchiseParcels is a recommended-but-not-yet-built API.
 // For now, parcel data is accessed through scan history and ShipmentLeg relationships.
 // This query is a placeholder that pages will use once the API is available.
@@ -22,6 +43,22 @@ export const GET_SCAN_HISTORY = gql`
       remarks
       idempotencyKey
       createdAt
+    }
+  }
+`
+
+export const GET_PARCEL_LEGS = gql`
+  query GetParcelLegs($orderId: String!) {
+    getParcelLegs(orderId: $orderId) {
+      id
+      seq
+      type
+      mode
+      fromNode
+      toNode
+      party
+      rider
+      status
     }
   }
 `

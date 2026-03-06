@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useMutation, useQuery } from '@apollo/client/react'
 import { useNavigate, Link } from '@tanstack/react-router'
 import { ArrowLeft } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -6,23 +7,41 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { MOCK_HUBS } from '@/graphql/queries/bags'
+import { CREATE_TRANSIT_BAG } from '@/graphql/mutations/bags'
+import { LIST_HUBS, MOCK_HUBS, type Hub } from '@/graphql/queries/bags'
 import toast from 'react-hot-toast'
 
 export default function CreateBagPage() {
   const navigate = useNavigate()
+  const [createTransitBag] = useMutation(CREATE_TRANSIT_BAG)
   const [originHub, setOriginHub] = useState('hub1')
   const [destinationHub, setDestinationHub] = useState('')
   const [barcode, setBarcode] = useState('')
+  const { data } = useQuery<{ listHubs: Hub[] }>(LIST_HUBS, { variables: { request: {} } })
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const hubs = data?.listHubs ?? MOCK_HUBS
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!destinationHub || !barcode) {
       toast.error('Please fill all fields')
       return
     }
-    toast.success(`Bag ${barcode} created successfully`)
-    navigate({ to: '/bags' })
+    try {
+      await createTransitBag({
+        variables: {
+          request: {
+            barcode,
+            originFranchiseId: originHub,
+            destinationFranchiseId: destinationHub,
+          },
+        },
+      })
+      toast.success(`Bag ${barcode} created successfully`)
+      navigate({ to: '/bags' })
+    } catch {
+      toast.error('Failed to create bag')
+    }
   }
 
   return (
@@ -44,7 +63,7 @@ export default function CreateBagPage() {
               <Select value={originHub} onValueChange={setOriginHub}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
-                  {MOCK_HUBS.map((h) => <SelectItem key={h.id} value={h.id}>{h.name}</SelectItem>)}
+                  {hubs.map((h) => <SelectItem key={h.id} value={h.id}>{h.name}</SelectItem>)}
                 </SelectContent>
               </Select>
             </div>
@@ -53,7 +72,7 @@ export default function CreateBagPage() {
               <Select value={destinationHub} onValueChange={setDestinationHub}>
                 <SelectTrigger><SelectValue placeholder="Select destination hub" /></SelectTrigger>
                 <SelectContent>
-                  {MOCK_HUBS.filter((h) => h.id !== originHub).map((h) => <SelectItem key={h.id} value={h.id}>{h.name}</SelectItem>)}
+                  {hubs.filter((h) => h.id !== originHub).map((h) => <SelectItem key={h.id} value={h.id}>{h.name}</SelectItem>)}
                 </SelectContent>
               </Select>
             </div>

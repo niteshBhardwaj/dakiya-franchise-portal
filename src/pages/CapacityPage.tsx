@@ -1,11 +1,14 @@
+import { useQuery } from '@apollo/client/react'
 import { BarChart3 } from 'lucide-react'
 import { RadialBarChart, RadialBar, ResponsiveContainer, AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip } from 'recharts'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { StatCard } from '@/components/common/StatCard'
-import { MOCK_DASHBOARD } from '@/graphql/queries/dashboard'
+import { GET_DASHBOARD_OVERVIEW, MOCK_DASHBOARD } from '@/graphql/queries/dashboard'
 
 export default function CapacityPage() {
-  const capacity = MOCK_DASHBOARD.capacity
+  const { data } = useQuery<{ getDashboardOverview: typeof MOCK_DASHBOARD }>(GET_DASHBOARD_OVERVIEW)
+  const dashboard = data?.getDashboardOverview ?? MOCK_DASHBOARD
+  const capacity = dashboard.capacity
   const pct = Math.round((capacity.assigned / capacity.max) * 100)
 
   const gaugeData = [
@@ -43,7 +46,7 @@ export default function CapacityPage() {
           <CardHeader><CardTitle className="text-base">24-Hour Utilization Trend</CardTitle></CardHeader>
           <CardContent>
             <ResponsiveContainer width="100%" height={280}>
-              <AreaChart data={MOCK_DASHBOARD.capacityTrend}>
+              <AreaChart data={dashboard.capacityTrend}>
                 <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
                 <XAxis dataKey="hour" className="text-xs" />
                 <YAxis domain={[0, 100]} className="text-xs" />

@@ -1,14 +1,15 @@
+import { useQuery } from '@apollo/client/react'
 import { BarChart3, Bike, Package, Luggage, Banknote, AlertTriangle, Wallet } from 'lucide-react'
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, AreaChart, Area, Cell } from 'recharts'
 import { StatCard } from '@/components/common/StatCard'
 import { StatusBadge } from '@/components/common/StatusBadge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { paiseToRupees, formatTimeAgo } from '@/lib/formatters'
-import { MOCK_DASHBOARD } from '@/graphql/queries/dashboard'
-
-const d = MOCK_DASHBOARD
+import { GET_DASHBOARD_OVERVIEW, MOCK_DASHBOARD } from '@/graphql/queries/dashboard'
 
 export default function DashboardPage() {
+  const { data } = useQuery<{ getDashboardOverview: typeof MOCK_DASHBOARD }>(GET_DASHBOARD_OVERVIEW)
+  const d = data?.getDashboardOverview ?? MOCK_DASHBOARD
   const capacityPct = Math.round((d.capacity.assigned / d.capacity.max) * 100)
   const capacityColor = capacityPct > 90 ? 'red' : capacityPct > 70 ? 'yellow' : 'green'
 

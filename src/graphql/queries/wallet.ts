@@ -1,5 +1,58 @@
 import { gql } from '@apollo/client'
 
+export const GET_WALLET_SUMMARY = gql`
+  query GetWalletSummary {
+    getWalletSummary {
+      balance
+      securityDeposit
+      pendingCodLiability
+      netPayout
+    }
+  }
+`
+
+export const GET_WALLET_TRANSACTIONS = gql`
+  query GetWalletTransactions {
+    getWalletTransactions {
+      id
+      date
+      type
+      amount
+      balanceAfter
+      description
+      referenceId
+      referenceType
+      reasonCode
+      createdAt
+    }
+  }
+`
+
+export const GET_COMMISSION_SUMMARY = gql`
+  query GetCommissionSummary {
+    getCommissionSummary {
+      month
+      pickupCommission
+      deliveryCommission
+      rtoHandlingFee
+      total
+    }
+  }
+`
+
+export const GET_SETTLEMENT_PAYOUTS = gql`
+  query GetSettlementPayouts {
+    getSettlementPayouts {
+      id
+      date
+      amount
+      status
+      reference
+      method
+    }
+  }
+`
+
 export const CALCULATE_NET_PAYOUT = gql`
   query CalculateNetPayout($franchiseId: String!) {
     calculateNetPayout(franchiseId: $franchiseId) {
@@ -36,6 +89,30 @@ export interface WalletTransaction {
   createdAt: string
 }
 
+export interface WalletSummary {
+  balance: number
+  securityDeposit: number
+  pendingCodLiability: number
+  netPayout: number
+}
+
+export interface CommissionSummary {
+  month: string
+  pickupCommission: number
+  deliveryCommission: number
+  rtoHandlingFee: number
+  total: number
+}
+
+export interface SettlementPayout {
+  id: string
+  date: string
+  amount: number
+  status: string
+  reference: string
+  method: string
+}
+
 // All amounts in paise
 export const MOCK_WALLET = {
   balance: 45000000,
@@ -62,3 +139,10 @@ export const MOCK_COMMISSION = {
   rtoHandlingFee: 500000,
   total: 12800000,
 }
+
+export const MOCK_SETTLEMENT_PAYOUTS: SettlementPayout[] = [
+  { id: 'p1', date: '2026-02-25', amount: 2200000, status: 'COMPLETED', reference: 'PAY-20260225-001', method: 'NEFT' },
+  { id: 'p2', date: '2026-02-18', amount: 2800000, status: 'COMPLETED', reference: 'PAY-20260218-001', method: 'NEFT' },
+  { id: 'p3', date: '2026-02-11', amount: 1900000, status: 'COMPLETED', reference: 'PAY-20260211-001', method: 'NEFT' },
+  { id: 'p4', date: '2026-02-04', amount: 3100000, status: 'COMPLETED', reference: 'PAY-20260204-001', method: 'NEFT' },
+]

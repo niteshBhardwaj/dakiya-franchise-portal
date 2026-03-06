@@ -1,5 +1,50 @@
 import { gql } from '@apollo/client'
 
+export const GET_DASHBOARD_OVERVIEW = gql`
+  query GetDashboardOverview {
+    getDashboardOverview {
+      capacity {
+        assigned
+        max
+      }
+      riders {
+        available
+        onTrip
+        offline
+        total
+      }
+      parcelsAtHub
+      activeBags
+      pendingCod
+      slaBreaches
+      walletBalance
+      weeklyDeliveries {
+        date
+        delivered
+        failed
+      }
+      riderPerformance {
+        riderId
+        name
+        score
+      }
+      capacityTrend {
+        hour
+        utilization
+      }
+      recentScans {
+        id
+        orderId
+        awb
+        scanCode
+        eventTime
+        actorType
+        actorId
+      }
+    }
+  }
+`
+
 // Real API queries used on Dashboard page
 export const GET_FRANCHISE_BY_ID = gql`
   query GetFranchiseById($request: IdInput!) {

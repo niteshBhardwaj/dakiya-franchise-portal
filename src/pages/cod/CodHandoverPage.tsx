@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useMutation, useQuery } from '@apollo/client/react'
 import { Link } from '@tanstack/react-router'
 import { ArrowLeft, CheckCircle } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -6,16 +7,22 @@ import { Button } from '@/components/ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { paiseToRupees, formatDateTime } from '@/lib/formatters'
-import { MOCK_COD_PENDING, type CodRiderPending } from '@/graphql/queries/cod'
+import { PROCESS_COD_HANDOVER } from '@/graphql/mutations/cod'
+import { GET_COD_PENDING_RIDERS, MOCK_COD_PENDING, type CodRiderPending } from '@/graphql/queries/cod'
+import { useAuth } from '@/hooks/useAuth'
 import toast from 'react-hot-toast'
 
 export default function CodHandoverPage() {
+  const { user } = useAuth()
+  const { data, refetch } = useQuery<{ getCodPendingRiders: CodRiderPending[] }>(GET_COD_PENDING_RIDERS)
+  const [processCodHandover] = useMutation(PROCESS_COD_HANDOVER)
   const [selectedRider, setSelectedRider] = useState<CodRiderPending | null>(null)
   const [checkedOrders, setCheckedOrders] = useState<Set<string>>(new Set())
   const [submitted, setSubmitted] = useState(false)
+  const codPending = data?.getCodPendingRiders ?? MOCK_COD_PENDING
 
   const handleRiderSelect = (riderId: string) => {
-    const rider = MOCK_COD_PENDING.find((r) => r.riderId === riderId) || null
+    const rider = codPending.find((r) => r.riderId === riderId) || null
     setSelectedRider(rider)
     setCheckedOrders(new Set())
     setSubmitted(false)
@@ -30,10 +37,23 @@ export default function CodHandoverPage() {
 
   const selectedTotal = selectedRider?.orders.filter((o) => checkedOrders.has(o.orderId)).reduce((s, o) => s + o.codAmount, 0) || 0
 
-  const handleSubmit = () => {
-    if (checkedOrders.size === 0) { toast.error('Select at least one order'); return }
-    setSubmitted(true)
-    toast.success(`COD handover processed: ${paiseToRupees(selectedTotal)}`)
+  const handleSubmit = async () => {
+    if (checkedOrders.size === 0 || !selectedRider) { toast.error('Select at least one order'); return }
+    try {
+      await processCodHandover({
+        variables: {
+          riderId: selectedRider.riderId,
+          franchiseId: user?.franchiseId || 'fr_001',
+          orderIds: [...checkedOrders],
+          verifiedBy: user?.id || 'mgr_001',
+        },
+      })
+      await refetch()
+      setSubmitted(true)
+      toast.success(`COD handover processed: ${paiseToRupees(selectedTotal)}`)
+    } catch {
+      toast.error('Failed to process handover')
+    }
   }
 
   return (
@@ -52,9 +72,9 @@ export default function CodHandoverPage() {
           <Select onValueChange={handleRiderSelect}>
             <SelectTrigger><SelectValue placeholder="Choose a rider" /></SelectTrigger>
             <SelectContent>
-              {MOCK_COD_PENDING.map((r) => (
+              {codPending.map((r) => (
                 <SelectItem key={r.riderId} value={r.riderId}>
-                  {r.riderName} ({r.riderCode}) — {paiseToRupees(r.pendingAmount)}
+                  {r.riderName} ({r.riderCode}) - {paiseToRupees(r.pendingAmount)}
                 </SelectItem>
               ))}
             </SelectContent>

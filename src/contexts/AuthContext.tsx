@@ -1,12 +1,27 @@
 import { createContext, useCallback, useState, type ReactNode } from 'react'
+import { apolloClient } from '@/graphql/client'
+import {
+  FRANCHISE_FORGOT_PASSWORD,
+  FRANCHISE_MANAGER_LOGIN,
+  FRANCHISE_ME,
+  FRANCHISE_RESET_PASSWORD,
+} from '@/graphql/mutations/auth'
+
+interface AuthFranchise {
+  id: string
+  name: string
+  code: string
+  status: string
+}
 
 export interface AuthUser {
   id: string
   name: string
   email: string
-  phone: string
-  role: string
+  phone: string | null
+  isActive: boolean
   franchiseId: string
+  franchise: AuthFranchise | null
 }
 
 export interface AuthContextType {
@@ -14,30 +29,14 @@ export interface AuthContextType {
   token: string | null
   isAuthenticated: boolean
   isLoading: boolean
-  login: (phone: string, password: string) => Promise<void>
+  login: (email: string, password: string) => Promise<void>
+  forgotPassword: (identifier: string) => Promise<string>
+  resetPassword: (token: string, password: string) => Promise<string>
+  refreshMe: () => Promise<void>
   logout: () => void
 }
 
 export const AuthContext = createContext<AuthContextType | null>(null)
-
-async function mockLogin(phone: string, password: string): Promise<{ token: string; user: AuthUser }> {
-  void password
-  await new Promise((r) => setTimeout(r, 800))
-  if (phone === 'demo' || phone === '9999999999') {
-    return {
-      token: 'mock-jwt-token-franchise-manager',
-      user: {
-        id: 'mgr_001',
-        name: 'Rajesh Kumar',
-        email: 'rajesh@dakiya.com',
-        phone: '9999999999',
-        role: 'FRANCHISE_MANAGER',
-        franchiseId: 'fr_001',
-      },
-    }
-  }
-  throw new Error('Invalid credentials')
-}
 
 function getInitialAuth(): { token: string | null; user: AuthUser | null } {
   const savedToken = localStorage.getItem('franchise_token')
@@ -51,14 +50,75 @@ function getInitialAuth(): { token: string | null; user: AuthUser | null } {
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(() => getInitialAuth().user)
   const [token, setToken] = useState<string | null>(() => getInitialAuth().token)
-  const [isLoading] = useState(false)
+  const [isLoading, setIsLoading] = useState(false)
 
-  const login = useCallback(async (phone: string, password: string) => {
-    const result = await mockLogin(phone, password)
-    setToken(result.token)
-    setUser(result.user)
-    localStorage.setItem('franchise_token', result.token)
-    localStorage.setItem('franchise_user', JSON.stringify(result.user))
+  const persistAuth = useCallback((nextToken: string, nextUser: AuthUser) => {
+    setToken(nextToken)
+    setUser(nextUser)
+    localStorage.setItem('franchise_token', nextToken)
+    localStorage.setItem('franchise_user', JSON.stringify(nextUser))
+  }, [])
+
+  const refreshMe = useCallback(async () => {
+    const response = await apolloClient.query<{ franchiseMe: AuthUser | null }>({
+      query: FRANCHISE_ME,
+      fetchPolicy: 'network-only',
+    })
+    if (!response.data?.franchiseMe) {
+      throw new Error('Unable to fetch manager profile')
+    }
+    setUser(response.data.franchiseMe)
+    localStorage.setItem('franchise_user', JSON.stringify(response.data.franchiseMe))
+  }, [])
+
+  const login = useCallback(async (email: string, password: string) => {
+    setIsLoading(true)
+    try {
+      const response = await apolloClient.mutate<{
+        franchiseManagerLogin: {
+          token: string
+          manager: AuthUser
+        }
+      }>({
+        mutation: FRANCHISE_MANAGER_LOGIN,
+        variables: {
+          request: { email, password },
+        },
+      })
+
+      const result = response.data?.franchiseManagerLogin
+      if (!result?.token || !result.manager) {
+        throw new Error('Invalid email or password')
+      }
+
+      persistAuth(result.token, result.manager)
+    } finally {
+      setIsLoading(false)
+    }
+  }, [persistAuth])
+
+  const forgotPassword = useCallback(async (identifier: string) => {
+    const response = await apolloClient.mutate<{
+      franchiseForgotPassword: { message: string }
+    }>({
+      mutation: FRANCHISE_FORGOT_PASSWORD,
+      variables: {
+        request: { identifier },
+      },
+    })
+    return response.data?.franchiseForgotPassword?.message || 'If an account exists, OTP has been sent.'
+  }, [])
+
+  const resetPassword = useCallback(async (resetToken: string, password: string) => {
+    const response = await apolloClient.mutate<{
+      franchiseResetPassword: { message: string }
+    }>({
+      mutation: FRANCHISE_RESET_PASSWORD,
+      variables: {
+        request: { token: resetToken, password },
+      },
+    })
+    return response.data?.franchiseResetPassword?.message || 'Password updated successfully'
   }, [])
 
   const logout = useCallback(() => {
@@ -76,6 +136,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         isAuthenticated: !!token,
         isLoading,
         login,
+        forgotPassword,
+        resetPassword,
+        refreshMe,
         logout,
       }}
     >

@@ -1,3 +1,4 @@
+import { useQuery } from '@apollo/client/react'
 import { Banknote, AlertTriangle } from 'lucide-react'
 import { Link } from '@tanstack/react-router'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -6,10 +7,12 @@ import { Progress } from '@/components/ui/progress'
 import { StatCard } from '@/components/common/StatCard'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { paiseToRupees } from '@/lib/formatters'
-import { MOCK_COD_PENDING } from '@/graphql/queries/cod'
+import { GET_COD_PENDING_RIDERS, MOCK_COD_PENDING, type CodRiderPending } from '@/graphql/queries/cod'
 
 export default function CodDashboardPage() {
-  const totalPending = MOCK_COD_PENDING.reduce((sum, r) => sum + r.pendingAmount, 0)
+  const { data } = useQuery<{ getCodPendingRiders: CodRiderPending[] }>(GET_COD_PENDING_RIDERS)
+  const codPending = data?.getCodPendingRiders ?? MOCK_COD_PENDING
+  const totalPending = codPending.reduce((sum, r) => sum + r.pendingAmount, 0)
 
   return (
     <div className="space-y-6">
@@ -24,9 +27,9 @@ export default function CodDashboardPage() {
       </div>
 
       <div className="grid gap-4 md:grid-cols-3">
-        <StatCard title="Total Pending" value={paiseToRupees(totalPending)} subtitle={`From ${MOCK_COD_PENDING.length} riders`} icon={Banknote} color={totalPending > 2000000 ? 'red' : 'orange'} />
-        <StatCard title="Riders with COD" value={MOCK_COD_PENDING.length} subtitle="Active COD holders" icon={Banknote} color="blue" />
-        <StatCard title="Limit Alerts" value={MOCK_COD_PENDING.filter((r) => r.pendingAmount / r.dailyLimit > 0.8).length} subtitle="Approaching daily limit" icon={AlertTriangle} color="red" />
+        <StatCard title="Total Pending" value={paiseToRupees(totalPending)} subtitle={`From ${codPending.length} riders`} icon={Banknote} color={totalPending > 2000000 ? 'red' : 'orange'} />
+        <StatCard title="Riders with COD" value={codPending.length} subtitle="Active COD holders" icon={Banknote} color="blue" />
+        <StatCard title="Limit Alerts" value={codPending.filter((r) => r.pendingAmount / r.dailyLimit > 0.8).length} subtitle="Approaching daily limit" icon={AlertTriangle} color="red" />
       </div>
 
       <Card>
@@ -44,7 +47,7 @@ export default function CodDashboardPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {MOCK_COD_PENDING.map((r) => {
+              {codPending.map((r) => {
                 const pct = Math.round((r.pendingAmount / r.dailyLimit) * 100)
                 return (
                   <TableRow key={r.riderId}>

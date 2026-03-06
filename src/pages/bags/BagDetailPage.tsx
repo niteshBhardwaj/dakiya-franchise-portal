@@ -1,4 +1,5 @@
-import { useState, useRef } from 'react'
+import { useRef, useState } from 'react'
+import { useMutation, useQuery } from '@apollo/client/react'
 import { useParams, Link } from '@tanstack/react-router'
 import { ArrowLeft, Lock, Truck, PackageCheck, ScanLine } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -8,54 +9,75 @@ import { StatusBadge } from '@/components/common/StatusBadge'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { ConfirmDialog } from '@/components/common/ConfirmDialog'
 import { formatDateTime } from '@/lib/formatters'
-import { MOCK_BAGS } from '@/graphql/queries/bags'
+import { BAG_SCAN_IN, BAG_SCAN_OUT, DISPATCH_TRANSIT_BAG, RECEIVE_TRANSIT_BAG, SEAL_TRANSIT_BAG } from '@/graphql/mutations/bags'
+import { GET_BAG_PARCELS, LIST_TRANSIT_BAGS, MOCK_BAGS, type TransitBag } from '@/graphql/queries/bags'
 import toast from 'react-hot-toast'
 
-const MOCK_BAG_PARCELS = [
-  { orderId: 'ORD001', awb: 'DKY100001', status: 'AT_ORIGIN_HUB' },
-  { orderId: 'ORD006', awb: 'DKY100006', status: 'AT_ORIGIN_HUB' },
-  { orderId: 'ORD007', awb: 'DKY100007', status: 'AT_ORIGIN_HUB' },
-]
+interface BagParcel {
+  orderId: string
+  awb: string
+  status: string
+}
 
 export default function BagDetailPage() {
   const { bagId } = useParams({ strict: false })
-  const bag = MOCK_BAGS.find((b) => b.id === bagId) || MOCK_BAGS[0]
-  const [parcels, setParcels] = useState(MOCK_BAG_PARCELS)
+  const { data, refetch } = useQuery<{ listTransitBags: TransitBag[] }>(LIST_TRANSIT_BAGS)
+  const { data: parcelData, refetch: refetchParcels } = useQuery<{ getBagParcels: BagParcel[] }>(GET_BAG_PARCELS, {
+    variables: { bagId: bagId || '' },
+    skip: !bagId,
+  })
+  const [bagScanIn] = useMutation(BAG_SCAN_IN)
+  const [bagScanOut] = useMutation(BAG_SCAN_OUT)
+  const [sealBag] = useMutation(SEAL_TRANSIT_BAG)
+  const [dispatchBag] = useMutation(DISPATCH_TRANSIT_BAG)
+  const [receiveBag] = useMutation(RECEIVE_TRANSIT_BAG)
+
+  const bags = data?.listTransitBags ?? MOCK_BAGS
+  const bag = bags.find((b) => b.id === bagId) || bags[0]
+  const parcels = parcelData?.getBagParcels ?? []
   const [scanInput, setScanInput] = useState('')
   const [confirmAction, setConfirmAction] = useState<string | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
 
-  const handleScanIn = () => {
+  const handleScanIn = async () => {
     if (!scanInput.trim()) return
-    const exists = parcels.find((p) => p.awb === scanInput || p.orderId === scanInput)
-    if (exists) {
-      toast.error('Parcel already in this bag')
-    } else {
-      setParcels([...parcels, { orderId: `ORD-${Date.now()}`, awb: scanInput, status: 'AT_ORIGIN_HUB' }])
-      toast.success(`Scanned in: ${scanInput} (${parcels.length + 1} parcels)`)
+    try {
+      await bagScanIn({ variables: { request: { bagId: bag.id, awbOrOrderId: scanInput.trim() } } })
+      await refetchParcels()
+      await refetch()
+      toast.success(`Scanned in: ${scanInput}`)
+    } catch {
+      toast.error('Failed to scan in')
     }
     setScanInput('')
     inputRef.current?.focus()
   }
 
-  const handleScanOut = () => {
+  const handleScanOut = async () => {
     if (!scanInput.trim()) return
-    const idx = parcels.findIndex((p) => p.awb === scanInput || p.orderId === scanInput)
-    if (idx === -1) {
-      toast.error('Parcel not found in this bag')
-    } else {
-      setParcels(parcels.filter((_, i) => i !== idx))
-      toast.success(`Scanned out: ${scanInput} (${parcels.length - 1} remaining)`)
+    try {
+      await bagScanOut({ variables: { request: { bagId: bag.id, awbOrOrderId: scanInput.trim() } } })
+      await refetchParcels()
+      await refetch()
+      toast.success(`Scanned out: ${scanInput}`)
+    } catch {
+      toast.error('Failed to scan out')
     }
     setScanInput('')
     inputRef.current?.focus()
   }
 
-  const handleAction = (action: string) => {
+  const handleAction = async (action: string) => {
     setConfirmAction(null)
-    if (action === 'seal') toast.success('Bag sealed successfully')
-    if (action === 'dispatch') toast.success(`Bag dispatched! ${parcels.length} parcels moved to InTransit`)
-    if (action === 'receive') toast.success('Bag received at hub')
+    try {
+      if (action === 'seal') await sealBag({ variables: { request: { id: bag.id } } })
+      if (action === 'dispatch') await dispatchBag({ variables: { request: { bagId: bag.id } } })
+      if (action === 'receive') await receiveBag({ variables: { request: { id: bag.id } } })
+      await refetch()
+      toast.success(`Bag ${action}ed successfully`)
+    } catch {
+      toast.error(`Failed to ${action} bag`)
+    }
   }
 
   return (
@@ -89,9 +111,7 @@ export default function BagDetailPage() {
               <CardTitle className="text-base">Scan</CardTitle>
               <div className="flex gap-2">
                 {bag.status === 'OPEN' && (
-                  <>
-                    <Button size="sm" variant="outline" onClick={() => setConfirmAction('seal')}><Lock className="mr-1 h-3.5 w-3.5" /> Seal</Button>
-                  </>
+                  <Button size="sm" variant="outline" onClick={() => setConfirmAction('seal')}><Lock className="mr-1 h-3.5 w-3.5" /> Seal</Button>
                 )}
                 {bag.status === 'SEALED' && (
                   <Button size="sm" variant="outline" onClick={() => setConfirmAction('dispatch')}><Truck className="mr-1 h-3.5 w-3.5" /> Dispatch</Button>
@@ -122,7 +142,6 @@ export default function BagDetailPage() {
                   <TableHead>Order ID</TableHead>
                   <TableHead>AWB</TableHead>
                   <TableHead>Status</TableHead>
-                  <TableHead></TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -131,16 +150,10 @@ export default function BagDetailPage() {
                     <TableCell className="font-mono text-xs">{p.orderId}</TableCell>
                     <TableCell className="font-mono text-xs">{p.awb}</TableCell>
                     <TableCell><StatusBadge status={p.status} /></TableCell>
-                    <TableCell>
-                      <Button variant="ghost" size="sm" className="text-red-600 text-xs h-6" onClick={() => {
-                        setParcels(parcels.filter((x) => x.orderId !== p.orderId))
-                        toast.success('Removed from bag')
-                      }}>Remove</Button>
-                    </TableCell>
                   </TableRow>
                 ))}
                 {parcels.length === 0 && (
-                  <TableRow><TableCell colSpan={4} className="text-center text-muted-foreground h-16">No parcels in bag</TableCell></TableRow>
+                  <TableRow><TableCell colSpan={3} className="text-center text-muted-foreground h-16">No parcels in bag</TableCell></TableRow>
                 )}
               </TableBody>
             </Table>

@@ -1,3 +1,4 @@
+import { useQuery } from '@apollo/client/react'
 import { useParams, Link } from '@tanstack/react-router'
 import { ArrowLeft, Phone, Mail, MapPin } from 'lucide-react'
 import { RadialBarChart, RadialBar, ResponsiveContainer } from 'recharts'
@@ -8,7 +9,7 @@ import { Progress } from '@/components/ui/progress'
 import { StatusBadge } from '@/components/common/StatusBadge'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { paiseToRupees, formatTimeAgo } from '@/lib/formatters'
-import { MOCK_RIDERS } from '@/graphql/queries/riders'
+import { GET_RIDER_ASSIGNMENTS, GET_RIDER_BY_ID, MOCK_RIDERS, type Rider, type RiderAssignment } from '@/graphql/queries/riders'
 
 const MOCK_ASSIGNMENTS = [
   { legId: 'l10', orderId: 'ORD010', awb: 'DKY100010', legType: 'LAST_MILE', status: 'IN_PROGRESS', fromNode: 'Delhi North SC', toNode: 'Customer - Rohini' },
@@ -17,8 +18,29 @@ const MOCK_ASSIGNMENTS = [
 
 export default function RiderDetailPage() {
   const { riderId } = useParams({ strict: false })
-  const rider = MOCK_RIDERS.find((r) => r.id === riderId) ?? MOCK_RIDERS[0]
+  const { data: riderByIdData } = useQuery<{ getRiderById: Rider | null }>(GET_RIDER_BY_ID, {
+    variables: { request: { id: riderId || '' } },
+    skip: !riderId,
+  })
+  const { data: assignmentData } = useQuery<{ getRiderAssignments: RiderAssignment[] }>(GET_RIDER_ASSIGNMENTS, {
+    variables: { riderId: riderId || '' },
+    skip: !riderId,
+  })
+
+  const rider = riderByIdData?.getRiderById
+    ? riderByIdData.getRiderById
+    : (MOCK_RIDERS.find((r) => r.id === riderId) ?? MOCK_RIDERS[0])
   const codPct = Math.round((rider.pendingCodDebt / rider.maxDailyCodLimit) * 100)
+  const assignments = assignmentData?.getRiderAssignments
+    ? assignmentData.getRiderAssignments.map((a) => ({
+      legId: a.legId,
+      awb: a.orderId,
+      legType: a.type,
+      status: a.status,
+      fromNode: '-',
+      toNode: '-',
+    }))
+    : MOCK_ASSIGNMENTS
 
   const gaugeData = [{ name: 'score', value: rider.performanceScore, fill: rider.performanceScore >= 90 ? '#22c55e' : rider.performanceScore >= 80 ? '#3b82f6' : '#eab308' }]
 
@@ -97,7 +119,7 @@ export default function RiderDetailPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {MOCK_ASSIGNMENTS.map((a) => (
+              {assignments.map((a) => (
                 <TableRow key={a.legId}>
                   <TableCell className="font-mono text-xs">{a.awb}</TableCell>
                   <TableCell><span className="text-xs">{a.legType.replace('_', ' ')}</span></TableCell>
@@ -106,7 +128,7 @@ export default function RiderDetailPage() {
                   <TableCell><StatusBadge status={a.status} /></TableCell>
                 </TableRow>
               ))}
-              {MOCK_ASSIGNMENTS.length === 0 && (
+              {assignments.length === 0 && (
                 <TableRow><TableCell colSpan={5} className="text-center text-muted-foreground h-16">No active assignments</TableCell></TableRow>
               )}
             </TableBody>

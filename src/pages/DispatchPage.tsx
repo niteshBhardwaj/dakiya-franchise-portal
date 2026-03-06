@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useMutation, useQuery } from '@apollo/client/react'
 import { Zap, ArrowRightLeft } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -7,7 +8,8 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { CountdownTimer } from '@/components/common/CountdownTimer'
-import { MOCK_UNASSIGNED_LEGS, MOCK_RIDER_SCORES, type UnassignedLeg } from '@/graphql/queries/dispatch'
+import { GET_RIDER_SCORES, GET_UNASSIGNED_LEGS, MOCK_RIDER_SCORES, MOCK_UNASSIGNED_LEGS, type RiderScore, type UnassignedLeg } from '@/graphql/queries/dispatch'
+import { ASSIGN_RIDER_TO_LEG, SWITCH_LEG_PARTY } from '@/graphql/mutations/dispatch'
 import { OVERRIDE_REASONS } from '@/lib/constants'
 import toast from 'react-hot-toast'
 
@@ -15,19 +17,36 @@ export default function DispatchPage() {
   const [legFilter, setLegFilter] = useState('all')
   const [selectedLeg, setSelectedLeg] = useState<UnassignedLeg | null>(null)
   const [overrideReason, setOverrideReason] = useState('')
+  const { data: legsData, refetch: refetchLegs } = useQuery<{ getUnassignedLegs: UnassignedLeg[] }>(GET_UNASSIGNED_LEGS)
+  const { data: riderScoresData } = useQuery<{ getRiderScores: RiderScore[] }>(GET_RIDER_SCORES, {
+    variables: { legId: selectedLeg?.legId || '' },
+    skip: !selectedLeg?.legId,
+  })
+  const [assignRiderToLeg] = useMutation(ASSIGN_RIDER_TO_LEG)
+  const [switchLegParty] = useMutation(SWITCH_LEG_PARTY)
 
-  const filteredLegs = legFilter === 'all' ? MOCK_UNASSIGNED_LEGS
-    : MOCK_UNASSIGNED_LEGS.filter((l) => l.legType === legFilter)
+  const legs = legsData?.getUnassignedLegs ?? MOCK_UNASSIGNED_LEGS
+  const riderScores = riderScoresData?.getRiderScores ?? MOCK_RIDER_SCORES
+  const filteredLegs = legFilter === 'all' ? legs : legs.filter((l) => l.legType === legFilter)
 
-  const handleAssign = (riderName: string) => {
-    toast.success(`Assigned ${selectedLeg?.awb} to ${riderName}`)
-    setSelectedLeg(null)
+  const handleAssign = async (riderName: string) => {
+    if (!selectedLeg) return
+    try {
+      await assignRiderToLeg({ variables: { legId: selectedLeg.legId } })
+      await refetchLegs()
+      toast.success(`Assigned ${selectedLeg.awb} to ${riderName}`)
+      setSelectedLeg(null)
+    } catch {
+      toast.error('Assignment failed')
+    }
   }
 
-  const handleAutoAssign = () => {
+  const handleAutoAssign = async () => {
     if (!selectedLeg) return
-    toast.success(`Auto-assigned ${selectedLeg.awb} to ${MOCK_RIDER_SCORES[0].name} (score: ${MOCK_RIDER_SCORES[0].totalScore})`)
-    setSelectedLeg(null)
+    const best = riderScores[0]
+    if (!best) return
+    await handleAssign(best.name)
+    toast.success(`Auto-assigned ${selectedLeg.awb} to ${best.name} (score: ${best.totalScore})`)
   }
 
   return (
@@ -107,7 +126,7 @@ export default function DispatchPage() {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {MOCK_RIDER_SCORES.map((rs) => (
+                    {riderScores.map((rs) => (
                       <TableRow key={rs.riderId}>
                         <TableCell>
                           <div>
@@ -145,7 +164,23 @@ export default function DispatchPage() {
                 <Button
                   variant="outline"
                   disabled={!selectedLeg || !overrideReason}
-                  onClick={() => { toast.success('Party switched to Company'); setOverrideReason('') }}
+                  onClick={async () => {
+                    if (!selectedLeg) return
+                    try {
+                      await switchLegParty({
+                        variables: {
+                          orderId: selectedLeg.orderId,
+                          legId: selectedLeg.legId,
+                          toParty: 'COMPANY',
+                          reason: overrideReason,
+                        },
+                      })
+                      toast.success('Party switched to Company')
+                      setOverrideReason('')
+                    } catch {
+                      toast.error('Failed to switch party')
+                    }
+                  }}
                 >
                   <ArrowRightLeft className="mr-1 h-3.5 w-3.5" /> Switch to Company
                 </Button>

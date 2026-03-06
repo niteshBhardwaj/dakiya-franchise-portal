@@ -1,16 +1,31 @@
 import { gql } from '@apollo/client'
 
-// Note: getUnassignedLegs is a recommended API not yet built.
-// assignRiderToLeg uses the DispatchService scoring algorithm internally.
-export const ASSIGN_RIDER_TO_LEG = gql`
-  mutation AssignRiderToLeg($legId: String!) {
-    assignRiderToLeg(legId: $legId) {
-      scanEventId
-      previousShipmentStatus
-      newShipmentStatus
-      previousOrderStatus
-      newOrderStatus
-      isDuplicate
+export const GET_UNASSIGNED_LEGS = gql`
+  query GetUnassignedLegs {
+    getUnassignedLegs {
+      legId
+      orderId
+      awb
+      legType
+      fromNode
+      toNode
+      plannedParty
+      slaDeadline
+      createdAt
+    }
+  }
+`
+
+export const GET_RIDER_SCORES = gql`
+  query GetRiderScores($legId: String!) {
+    getRiderScores(legId: $legId) {
+      riderId
+      name
+      distanceScore
+      loadScore
+      performanceScore
+      totalScore
+      currentLoad
     }
   }
 `

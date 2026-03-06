@@ -38,6 +38,16 @@ export const LIST_HUBS = gql`
   }
 `
 
+export const GET_BAG_PARCELS = gql`
+  query GetBagParcels($bagId: String!) {
+    getBagParcels(bagId: $bagId) {
+      orderId
+      awb
+      status
+    }
+  }
+`
+
 export interface TransitBag {
   id: string
   barcode: string

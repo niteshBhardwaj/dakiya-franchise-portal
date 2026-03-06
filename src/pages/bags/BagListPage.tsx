@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useQuery } from '@apollo/client/react'
 import { Link } from '@tanstack/react-router'
 import { type ColumnDef } from '@tanstack/react-table'
 import { Eye, Plus } from 'lucide-react'
@@ -7,7 +8,7 @@ import { StatusBadge } from '@/components/common/StatusBadge'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { formatDateTime } from '@/lib/formatters'
-import { MOCK_BAGS, type TransitBag } from '@/graphql/queries/bags'
+import { LIST_TRANSIT_BAGS, MOCK_BAGS, type TransitBag } from '@/graphql/queries/bags'
 
 const columns: ColumnDef<TransitBag, unknown>[] = [
   { accessorKey: 'barcode', header: 'Barcode', cell: ({ row }) => <span className="font-mono text-xs font-medium">{row.original.barcode}</span> },
@@ -28,8 +29,10 @@ const columns: ColumnDef<TransitBag, unknown>[] = [
 
 export default function BagListPage() {
   const [tab, setTab] = useState('all')
+  const { data } = useQuery<{ listTransitBags: TransitBag[] }>(LIST_TRANSIT_BAGS)
 
-  const filtered = tab === 'all' ? MOCK_BAGS : MOCK_BAGS.filter((b) => b.status === tab.toUpperCase())
+  const bags = data?.listTransitBags ?? MOCK_BAGS
+  const filtered = tab === 'all' ? bags : bags.filter((b) => b.status === tab.toUpperCase())
 
   return (
     <div className="space-y-6">
@@ -45,7 +48,7 @@ export default function BagListPage() {
 
       <Tabs value={tab} onValueChange={setTab}>
         <TabsList>
-          <TabsTrigger value="all">All ({MOCK_BAGS.length})</TabsTrigger>
+          <TabsTrigger value="all">All ({bags.length})</TabsTrigger>
           <TabsTrigger value="open">Open</TabsTrigger>
           <TabsTrigger value="sealed">Sealed</TabsTrigger>
           <TabsTrigger value="dispatched">Dispatched</TabsTrigger>

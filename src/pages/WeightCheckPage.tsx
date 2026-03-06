@@ -1,38 +1,63 @@
 import { useState } from 'react'
+import { useMutation, useQuery } from '@apollo/client/react'
 import { Scale, Search, CheckCircle, AlertTriangle } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { formatWeight, paiseToRupees } from '@/lib/formatters'
+import { LIST_FRANCHISE_PARCELS, type Parcel } from '@/graphql/queries/parcels'
+import { WEIGHT_CHECK } from '@/graphql/mutations/scan'
 import toast from 'react-hot-toast'
 
 export default function WeightCheckPage() {
   const [awb, setAwb] = useState('')
-  const [found, setFound] = useState(false)
+  const [selectedParcel, setSelectedParcel] = useState<Parcel | null>(null)
   const [measuredWeight, setMeasuredWeight] = useState('')
   const [measuredL, setMeasuredL] = useState('')
   const [measuredB, setMeasuredB] = useState('')
   const [measuredH, setMeasuredH] = useState('')
   const [result, setResult] = useState<{ diff: number; surcharge: number } | null>(null)
-
-  const declared = { weight: 500, length: 20, breadth: 15, height: 10 }
+  const { data } = useQuery<{ listFranchiseParcels: Parcel[] }>(LIST_FRANCHISE_PARCELS)
+  const [weightCheck] = useMutation(WEIGHT_CHECK)
 
   const handleSearch = () => {
     if (!awb.trim()) { toast.error('Enter AWB or Order ID'); return }
-    setFound(true)
+    const found = data?.listFranchiseParcels?.find((p) => p.awb === awb.trim() || p.orderId === awb.trim()) ?? null
+    if (!found) {
+      toast.error('Parcel not found')
+      setSelectedParcel(null)
+      return
+    }
+    setSelectedParcel(found)
     setResult(null)
     toast.success('Parcel found')
   }
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!measuredWeight) { toast.error('Enter measured weight'); return }
-    const mw = parseInt(measuredWeight)
-    const diff = mw - declared.weight
-    const surcharge = diff > 100 ? Math.ceil(diff / 500) * 50 : 0
-    setResult({ diff, surcharge })
-    toast.success('Weight check recorded')
+    if (!selectedParcel || !measuredWeight) { toast.error('Enter measured weight'); return }
+    const mw = parseInt(measuredWeight, 10)
+    try {
+      await weightCheck({
+        variables: {
+          request: {
+            orderId: selectedParcel.orderId,
+            declaredWeight: selectedParcel.weight,
+            measuredWeight: mw,
+            measuredLength: measuredL ? parseInt(measuredL, 10) : null,
+            measuredBreadth: measuredB ? parseInt(measuredB, 10) : null,
+            measuredHeight: measuredH ? parseInt(measuredH, 10) : null,
+          },
+        },
+      })
+      const diff = mw - selectedParcel.weight
+      const surcharge = diff > 100 ? Math.ceil(diff / 500) * 50 : 0
+      setResult({ diff, surcharge })
+      toast.success('Weight check recorded')
+    } catch {
+      toast.error('Failed to record weight check')
+    }
   }
 
   return (
@@ -57,15 +82,15 @@ export default function WeightCheckPage() {
             <Button size="lg" onClick={handleSearch}><Search className="mr-2 h-4 w-4" /> Find</Button>
           </div>
 
-          {found && (
+          {selectedParcel && (
             <>
               <div className="rounded-lg bg-muted/50 p-4">
                 <h3 className="font-medium mb-2">Declared Values</h3>
                 <div className="grid grid-cols-4 gap-4 text-sm">
-                  <div><p className="text-muted-foreground">Weight</p><p className="font-medium">{formatWeight(declared.weight)}</p></div>
-                  <div><p className="text-muted-foreground">Length</p><p className="font-medium">{declared.length} cm</p></div>
-                  <div><p className="text-muted-foreground">Breadth</p><p className="font-medium">{declared.breadth} cm</p></div>
-                  <div><p className="text-muted-foreground">Height</p><p className="font-medium">{declared.height} cm</p></div>
+                  <div><p className="text-muted-foreground">Weight</p><p className="font-medium">{formatWeight(selectedParcel.weight)}</p></div>
+                  <div><p className="text-muted-foreground">Length</p><p className="font-medium">-</p></div>
+                  <div><p className="text-muted-foreground">Breadth</p><p className="font-medium">-</p></div>
+                  <div><p className="text-muted-foreground">Height</p><p className="font-medium">-</p></div>
                 </div>
               </div>
 
@@ -109,7 +134,7 @@ export default function WeightCheckPage() {
                       <p className="text-sm text-red-600">Estimated surcharge: {paiseToRupees(result.surcharge)}</p>
                     )}
                     {result.surcharge === 0 && (
-                      <p className="text-sm text-green-600">Within tolerance — no adjustment needed</p>
+                      <p className="text-sm text-green-600">Within tolerance - no adjustment needed</p>
                     )}
                   </div>
                 </div>

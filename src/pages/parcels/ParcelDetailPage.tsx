@@ -1,3 +1,4 @@
+import { useMutation, useQuery } from '@apollo/client/react'
 import { useParams } from '@tanstack/react-router'
 import { ArrowLeft, Copy, Scan, UserPlus, Scale, RotateCcw } from 'lucide-react'
 import { Link } from '@tanstack/react-router'
@@ -8,26 +9,117 @@ import { StatusBadge } from '@/components/common/StatusBadge'
 import { CountdownTimer } from '@/components/common/CountdownTimer'
 import { Separator } from '@/components/ui/separator'
 import { paiseToRupees, formatDate, formatDateTime, formatWeight } from '@/lib/formatters'
-import { MOCK_PARCELS } from '@/graphql/queries/parcels'
+import { GET_PARCEL_LEGS, GET_SCAN_HISTORY, LIST_FRANCHISE_PARCELS, MOCK_PARCELS, type Parcel, type ScanEvent } from '@/graphql/queries/parcels'
+import { ASSIGN_RIDER_TO_LEG } from '@/graphql/mutations/dispatch'
+import { INITIATE_RTO } from '@/graphql/mutations/rto'
+import { INGEST_SCAN, WEIGHT_CHECK } from '@/graphql/mutations/scan'
+import { GENERATE_TRACKING_TOKEN } from '@/graphql/mutations/override'
 import toast from 'react-hot-toast'
 
-const MOCK_LEGS = [
-  { id: 'l1', seq: 1, type: 'FIRST_MILE', mode: 'SURFACE', fromNode: 'Seller - Karol Bagh', toNode: 'Delhi North SC', party: 'FRANCHISE', rider: 'Priya Sharma', status: 'COMPLETED' },
-  { id: 'l2', seq: 2, type: 'MID_MILE', mode: 'SURFACE', fromNode: 'Delhi North SC', toNode: 'Mumbai Central SC', party: 'COMPANY', rider: null, status: 'IN_PROGRESS' },
-  { id: 'l3', seq: 3, type: 'LAST_MILE', mode: 'SURFACE', fromNode: 'Mumbai Central SC', toNode: 'Customer - Andheri', party: 'FRANCHISE', rider: null, status: 'PENDING' },
-]
-
-const MOCK_SCANS = [
-  { id: 's1', scanCode: 'FM_PICKED_UP', statusAfter: 'PICKED_UP', eventTime: '2026-02-25T10:30:00Z', actorType: 'RIDER_APP', nodeId: 'pickup1', remarks: null },
-  { id: 's2', scanCode: 'ORG_HUB_IN', statusAfter: 'AT_ORIGIN_HUB', eventTime: '2026-02-25T12:00:00Z', actorType: 'HUB_SCANNER', nodeId: 'hub1', remarks: null },
-  { id: 's3', scanCode: 'ORG_HUB_BAGGED', statusAfter: 'AT_ORIGIN_HUB', eventTime: '2026-02-25T13:00:00Z', actorType: 'HUB_SCANNER', nodeId: 'hub1', remarks: 'Bag BAG-DEL-MUM-001' },
-  { id: 's4', scanCode: 'LH_DEPARTED', statusAfter: 'IN_LINEHAUL', eventTime: '2026-02-25T14:00:00Z', actorType: 'HUB_SCANNER', nodeId: 'hub1', remarks: null },
-  { id: 's5', scanCode: 'DEST_HUB_IN', statusAfter: 'AT_DESTINATION_HUB', eventTime: '2026-02-25T20:00:00Z', actorType: 'HUB_SCANNER', nodeId: 'hub2', remarks: null },
-]
+interface ParcelLeg {
+  id: string
+  seq: number
+  type: string
+  mode: string
+  fromNode: string
+  toNode: string
+  party: string
+  rider: string | null
+  status: string
+}
 
 export default function ParcelDetailPage() {
   const { orderId } = useParams({ strict: false })
-  const parcel = MOCK_PARCELS.find((p) => p.orderId === orderId) ?? MOCK_PARCELS[0]
+
+  const { data: parcelData } = useQuery<{ listFranchiseParcels: Parcel[] }>(LIST_FRANCHISE_PARCELS)
+  const { data: legData, refetch: refetchLegs } = useQuery<{ getParcelLegs: ParcelLeg[] }>(GET_PARCEL_LEGS, {
+    variables: { orderId: orderId || '' },
+    skip: !orderId,
+  })
+  const { data: scanData, refetch: refetchScans } = useQuery<{ getScanHistory: ScanEvent[] }>(GET_SCAN_HISTORY, {
+    variables: { orderId: orderId || '' },
+    skip: !orderId,
+  })
+
+  const [ingestScan] = useMutation(INGEST_SCAN)
+  const [assignRiderToLeg] = useMutation(ASSIGN_RIDER_TO_LEG)
+  const [weightCheck] = useMutation(WEIGHT_CHECK)
+  const [initiateRto] = useMutation(INITIATE_RTO)
+  const [generateTrackingToken] = useMutation<{ generateTrackingToken: { trackingUrl: string } }>(GENERATE_TRACKING_TOKEN)
+
+  const parcels = parcelData?.listFranchiseParcels ?? MOCK_PARCELS
+  const parcel = parcels.find((p) => p.orderId === orderId) ?? parcels[0]
+  const legs = legData?.getParcelLegs ?? []
+  const scans = scanData?.getScanHistory ?? []
+
+  const handleIngestScan = async () => {
+    try {
+      await ingestScan({
+        variables: {
+          request: {
+            orderId: parcel.orderId,
+            awb: parcel.awb,
+            scanCode: 'ORG_HUB_IN',
+          },
+        },
+      })
+      await refetchScans()
+      toast.success('Scan ingested')
+    } catch {
+      toast.error('Failed to ingest scan')
+    }
+  }
+
+  const handleAssign = async () => {
+    if (!legs[0]?.id) {
+      toast.error('No pending leg available')
+      return
+    }
+    try {
+      await assignRiderToLeg({ variables: { legId: legs[0].id } })
+      await refetchLegs()
+      toast.success('Rider assigned')
+    } catch {
+      toast.error('Failed to assign rider')
+    }
+  }
+
+  const handleWeightCheck = async () => {
+    try {
+      await weightCheck({
+        variables: {
+          request: {
+            orderId: parcel.orderId,
+            declaredWeight: parcel.weight,
+            measuredWeight: parcel.weight + 120,
+          },
+        },
+      })
+      toast.success('Weight check recorded')
+    } catch {
+      toast.error('Failed to record weight check')
+    }
+  }
+
+  const handleRto = async () => {
+    try {
+      await initiateRto({ variables: { orderId: parcel.orderId, reason: 'CUSTOMER_REFUSED' } })
+      toast.success('RTO initiated')
+    } catch {
+      toast.error('Failed to initiate RTO')
+    }
+  }
+
+  const handleCopyTracking = async () => {
+    try {
+      const response = await generateTrackingToken({ variables: { orderId: parcel.orderId, awb: parcel.awb } })
+      const url = response.data?.generateTrackingToken?.trackingUrl || `https://track.dakiya.com/${parcel.awb}`
+      await navigator.clipboard.writeText(url)
+      toast.success('Tracking link copied!')
+    } catch {
+      toast.error('Failed to copy tracking link')
+    }
+  }
 
   return (
     <div className="space-y-6">
@@ -101,11 +193,11 @@ export default function ParcelDetailPage() {
           </Card>
 
           <div className="flex flex-wrap gap-2">
-            <Button size="sm"><Scan className="mr-2 h-3.5 w-3.5" /> Ingest Scan</Button>
-            <Button size="sm" variant="outline"><UserPlus className="mr-2 h-3.5 w-3.5" /> Assign Rider</Button>
-            <Button size="sm" variant="outline"><Scale className="mr-2 h-3.5 w-3.5" /> Weight Check</Button>
-            <Button size="sm" variant="outline" className="text-red-600" onClick={() => toast.error('RTO initiation requires confirmation')}><RotateCcw className="mr-2 h-3.5 w-3.5" /> Initiate RTO</Button>
-            <Button size="sm" variant="ghost" onClick={() => { navigator.clipboard.writeText(`https://track.dakiya.com/${parcel.awb}`); toast.success('Tracking link copied!') }}>
+            <Button size="sm" onClick={handleIngestScan}><Scan className="mr-2 h-3.5 w-3.5" /> Ingest Scan</Button>
+            <Button size="sm" variant="outline" onClick={handleAssign}><UserPlus className="mr-2 h-3.5 w-3.5" /> Assign Rider</Button>
+            <Button size="sm" variant="outline" onClick={handleWeightCheck}><Scale className="mr-2 h-3.5 w-3.5" /> Weight Check</Button>
+            <Button size="sm" variant="outline" className="text-red-600" onClick={handleRto}><RotateCcw className="mr-2 h-3.5 w-3.5" /> Initiate RTO</Button>
+            <Button size="sm" variant="ghost" onClick={handleCopyTracking}>
               <Copy className="mr-2 h-3.5 w-3.5" /> Copy Tracking Link
             </Button>
           </div>
@@ -118,7 +210,7 @@ export default function ParcelDetailPage() {
             </CardHeader>
             <CardContent>
               <div className="space-y-4">
-                {MOCK_LEGS.map((leg, i) => (
+                {legs.map((leg, i) => (
                   <div key={leg.id} className="relative flex gap-4">
                     <div className="flex flex-col items-center">
                       <div className={`h-8 w-8 rounded-full flex items-center justify-center text-xs font-bold
@@ -127,14 +219,14 @@ export default function ParcelDetailPage() {
                           'bg-gray-100 text-gray-500'}`}>
                         {leg.seq}
                       </div>
-                      {i < MOCK_LEGS.length - 1 && <div className="w-0.5 flex-1 bg-border mt-1" />}
+                      {i < legs.length - 1 && <div className="w-0.5 flex-1 bg-border mt-1" />}
                     </div>
                     <div className="flex-1 pb-4">
                       <div className="flex items-center gap-2">
                         <span className="font-medium text-sm">{leg.type.replace('_', ' ')}</span>
                         <StatusBadge status={leg.status} />
                       </div>
-                      <p className="text-xs text-muted-foreground mt-1">{leg.fromNode} → {leg.toNode}</p>
+                      <p className="text-xs text-muted-foreground mt-1">{leg.fromNode} {'->'} {leg.toNode}</p>
                       <p className="text-xs mt-0.5">
                         <span className="text-muted-foreground">Party:</span> {leg.party}
                         {leg.rider && <> | <span className="text-muted-foreground">Rider:</span> {leg.rider}</>}
@@ -152,11 +244,11 @@ export default function ParcelDetailPage() {
             </CardHeader>
             <CardContent>
               <div className="space-y-3">
-                {MOCK_SCANS.map((scan) => (
+                {scans.map((scan) => (
                   <div key={scan.id} className="flex items-start justify-between text-sm border-b pb-2 last:border-0">
                     <div>
                       <StatusBadge status={scan.scanCode} />
-                      <p className="text-xs text-muted-foreground mt-1">{scan.actorType} • {scan.nodeId}</p>
+                      <p className="text-xs text-muted-foreground mt-1">{scan.actorType} • {scan.nodeId || 'node'}</p>
                       {scan.remarks && <p className="text-xs text-muted-foreground">{scan.remarks}</p>}
                     </div>
                     <span className="text-xs text-muted-foreground whitespace-nowrap">{formatDateTime(scan.eventTime)}</span>

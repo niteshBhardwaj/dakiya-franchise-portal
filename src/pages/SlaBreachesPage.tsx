@@ -1,3 +1,4 @@
+import { useMutation, useQuery } from '@apollo/client/react'
 import { Link } from '@tanstack/react-router'
 import { type ColumnDef } from '@tanstack/react-table'
 import { Eye, CheckCircle } from 'lucide-react'
@@ -5,10 +6,11 @@ import { DataTable } from '@/components/common/DataTable'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { formatDateTime } from '@/lib/formatters'
-import { MOCK_SLA_BREACHES, type SlaBreach } from '@/graphql/queries/sla'
+import { GET_SLA_BREACHES, MOCK_SLA_BREACHES, RESOLVE_SLA_BREACH, type SlaBreach } from '@/graphql/queries/sla'
 import toast from 'react-hot-toast'
 
-const columns: ColumnDef<SlaBreach, unknown>[] = [
+function getColumns(onResolve: (breachId: string) => void): ColumnDef<SlaBreach, unknown>[] {
+  return [
   { accessorKey: 'orderId', header: 'Order ID', cell: ({ row }) => <span className="font-mono text-xs">{row.original.orderId}</span> },
   { accessorKey: 'breachType', header: 'Type', cell: ({ row }) => <Badge variant="destructive" className="text-xs">{row.original.breachType.replace('_', ' ')}</Badge> },
   { accessorKey: 'serviceLevel', header: 'Service', cell: ({ row }) => <Badge variant="outline" className="text-xs">{row.original.serviceLevel}</Badge> },
@@ -24,7 +26,7 @@ const columns: ColumnDef<SlaBreach, unknown>[] = [
           <Button variant="ghost" size="icon" className="h-7 w-7"><Eye className="h-3.5 w-3.5" /></Button>
         </Link>
         {!row.original.resolvedAt && (
-          <Button variant="ghost" size="icon" className="h-7 w-7 text-green-600" onClick={() => toast.success(`Breach ${row.original.id} resolved`)}>
+          <Button variant="ghost" size="icon" className="h-7 w-7 text-green-600" onClick={() => onResolve(row.original.id)}>
             <CheckCircle className="h-3.5 w-3.5" />
           </Button>
         )}
@@ -32,15 +34,31 @@ const columns: ColumnDef<SlaBreach, unknown>[] = [
     ),
   },
 ]
+}
 
 export default function SlaBreachesPage() {
+  const { data, refetch } = useQuery<{ getSlaBreaches: SlaBreach[] }>(GET_SLA_BREACHES, { variables: { includeResolved: true } })
+  const [resolveSlaBreach] = useMutation(RESOLVE_SLA_BREACH)
+
+  const breaches = data?.getSlaBreaches ?? MOCK_SLA_BREACHES
+
+  const handleResolve = async (breachId: string) => {
+    try {
+      await resolveSlaBreach({ variables: { breachId } })
+      await refetch()
+      toast.success(`Breach ${breachId} resolved`)
+    } catch {
+      toast.error('Failed to resolve breach')
+    }
+  }
+
   return (
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-bold">SLA Breaches</h1>
         <p className="text-muted-foreground">Monitor and resolve service level breaches</p>
       </div>
-      <DataTable columns={columns} data={MOCK_SLA_BREACHES} searchKey="awb" searchPlaceholder="Search by AWB..." />
+      <DataTable columns={getColumns(handleResolve)} data={breaches} searchKey="orderId" searchPlaceholder="Search by order ID..." />
     </div>
   )
 }
