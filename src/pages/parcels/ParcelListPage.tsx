@@ -4,6 +4,7 @@ import { Link } from '@tanstack/react-router'
 import { type ColumnDef } from '@tanstack/react-table'
 import { Eye, MoreHorizontal } from 'lucide-react'
 import { DataTable } from '@/components/common/DataTable'
+import { PageHero } from '@/components/common/PageHero'
 import { StatusBadge } from '@/components/common/StatusBadge'
 import { CountdownTimer } from '@/components/common/CountdownTimer'
 import { Button } from '@/components/ui/button'
@@ -61,10 +62,16 @@ export default function ParcelListPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold">Parcels</h1>
-        <p className="text-muted-foreground">All parcels assigned to your franchise</p>
-      </div>
+      <PageHero
+        eyebrow="Shipment control"
+        title="Parcels"
+        description="Track inbound, hub-held, and delivery-bound parcels with filtered operational views for rapid exception handling."
+        meta={[
+          { label: 'Total', value: String(parcels.length) },
+          { label: 'At hub', value: String(parcels.filter((p) => p.shipmentStatus.includes('HUB')).length) },
+          { label: 'OFD', value: String(parcels.filter((p) => p.shipmentStatus === 'OUT_FOR_DELIVERY').length) },
+        ]}
+      />
 
       <Tabs value={tab} onValueChange={setTab}>
         <TabsList>

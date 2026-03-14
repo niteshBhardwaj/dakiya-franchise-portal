@@ -2,6 +2,7 @@ import { useQuery } from '@apollo/client/react'
 import { useParams, Link } from '@tanstack/react-router'
 import { ArrowLeft, Phone, Mail, MapPin } from 'lucide-react'
 import { RadialBarChart, RadialBar, ResponsiveContainer } from 'recharts'
+import { PageHero } from '@/components/common/PageHero'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -46,14 +47,26 @@ export default function RiderDetailPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center gap-4">
-        <Link to="/riders"><Button variant="ghost" size="icon"><ArrowLeft className="h-4 w-4" /></Button></Link>
-        <div>
-          <h1 className="text-2xl font-bold">{rider.name}</h1>
-          <p className="text-muted-foreground font-mono">{rider.code}</p>
-        </div>
-        <StatusBadge status={rider.status} type="rider" className="ml-auto text-sm px-3 py-1" />
-      </div>
+      <PageHero
+        eyebrow="Rider profile"
+        title={rider.name}
+        description={`Detailed rider health, COD exposure, and active assignment visibility for ${rider.code}.`}
+        actions={
+          <div className="flex items-center gap-3">
+            <Link to="/riders">
+              <Button variant="outline" className="rounded-full border-white/80 bg-white/82 text-slate-700 hover:bg-white hover:text-slate-900 dark:border-white/10 dark:bg-white/6 dark:text-slate-200 dark:hover:bg-white/10 dark:hover:text-white">
+                <ArrowLeft className="mr-2 h-4 w-4" /> Back to Riders
+              </Button>
+            </Link>
+            <StatusBadge status={rider.status} type="rider" className="text-sm px-3 py-1.5" />
+          </div>
+        }
+        meta={[
+          { label: 'Code', value: rider.code },
+          { label: 'Score', value: String(rider.performanceScore) },
+          { label: 'Pending COD', value: paiseToRupees(rider.pendingCodDebt) },
+        ]}
+      />
 
       <div className="grid gap-6 lg:grid-cols-3">
         <Card>

@@ -12,31 +12,46 @@ interface StatCardProps {
 }
 
 const colorMap = {
-  green: 'bg-green-50 text-green-600',
-  blue: 'bg-blue-50 text-blue-600',
-  purple: 'bg-purple-50 text-purple-600',
-  orange: 'bg-orange-50 text-orange-600',
-  red: 'bg-red-50 text-red-600',
-  yellow: 'bg-yellow-50 text-yellow-600',
-  default: 'bg-primary/10 text-primary',
+  green: 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-100',
+  blue: 'bg-sky-50 text-sky-700 ring-1 ring-sky-100',
+  purple: 'bg-indigo-50 text-indigo-700 ring-1 ring-indigo-100',
+  orange: 'bg-amber-50 text-amber-700 ring-1 ring-amber-100',
+  red: 'bg-rose-50 text-rose-700 ring-1 ring-rose-100',
+  yellow: 'bg-yellow-50 text-yellow-700 ring-1 ring-yellow-100',
+  default: 'bg-primary/10 text-primary ring-1 ring-primary/10',
 }
 
-export function StatCard({ title, value, subtitle, icon: Icon, color = 'default', trend }: StatCardProps) {
+export function StatCard({
+  title,
+  value,
+  subtitle,
+  icon: Icon,
+  color = 'default',
+  trend,
+}: StatCardProps) {
   return (
     <Card>
       <CardContent className="p-6">
-        <div className="flex items-center justify-between">
-          <div className="space-y-1">
-            <p className="text-sm font-medium text-muted-foreground">{title}</p>
-            <p className="text-2xl font-bold">{value}</p>
-            {subtitle && <p className="text-xs text-muted-foreground">{subtitle}</p>}
+        <div className="flex items-start justify-between gap-4">
+          <div className="space-y-1.5">
+            <p className="text-xs font-medium uppercase tracking-[0.14em] text-muted-foreground">
+              {title}
+            </p>
+            <p className="text-3xl font-semibold tracking-[-0.05em]">{value}</p>
+            {subtitle && <p className="text-sm text-muted-foreground">{subtitle}</p>}
             {trend && (
-              <p className={cn('text-xs font-medium', trend.value >= 0 ? 'text-green-600' : 'text-red-600')}>
-                {trend.value >= 0 ? '↑' : '↓'} {Math.abs(trend.value)}% {trend.label}
+              <p
+                className={cn(
+                  'text-xs font-medium',
+                  trend.value >= 0 ? 'text-emerald-600' : 'text-rose-600',
+                )}
+              >
+                {trend.value >= 0 ? '+' : '-'}
+                {Math.abs(trend.value)}% {trend.label}
               </p>
             )}
           </div>
-          <div className={cn('rounded-lg p-3', colorMap[color])}>
+          <div className={cn('rounded-[20px] p-3.5 shadow-sm', colorMap[color])}>
             <Icon className="h-5 w-5" />
           </div>
         </div>

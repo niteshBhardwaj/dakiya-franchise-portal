@@ -1,6 +1,7 @@
 import { useQuery } from '@apollo/client/react'
 import { Banknote, AlertTriangle } from 'lucide-react'
 import { Link } from '@tanstack/react-router'
+import { PageHero } from '@/components/common/PageHero'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Progress } from '@/components/ui/progress'
@@ -16,15 +17,23 @@ export default function CodDashboardPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold">COD Management</h1>
-          <p className="text-muted-foreground">Track and collect cash on delivery</p>
-        </div>
-        <Link to="/cod/handover">
-          <Button><Banknote className="mr-2 h-4 w-4" /> Process Handover</Button>
-        </Link>
-      </div>
+      <PageHero
+        eyebrow="COD control"
+        title="COD Management"
+        description="Track rider-held COD, identify limit pressure, and jump into handover processing before liability grows."
+        meta={[
+          { label: 'Pending COD', value: paiseToRupees(totalPending) },
+          { label: 'Riders with COD', value: String(codPending.length) },
+          { label: 'Limit alerts', value: String(codPending.filter((r) => r.pendingAmount / r.dailyLimit > 0.8).length) },
+        ]}
+        actions={
+          <Link to="/cod/handover">
+            <Button className="rounded-full">
+              <Banknote className="mr-2 h-4 w-4" /> Process Handover
+            </Button>
+          </Link>
+        }
+      />
 
       <div className="grid gap-4 md:grid-cols-3">
         <StatCard title="Total Pending" value={paiseToRupees(totalPending)} subtitle={`From ${codPending.length} riders`} icon={Banknote} color={totalPending > 2000000 ? 'red' : 'orange'} />

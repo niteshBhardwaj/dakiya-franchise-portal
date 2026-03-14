@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useMutation, useQuery } from '@apollo/client/react'
 import { Zap, ArrowRightLeft } from 'lucide-react'
+import { PageHero } from '@/components/common/PageHero'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -51,10 +52,16 @@ export default function DispatchPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold">Dispatch Console</h1>
-        <p className="text-muted-foreground">Assign riders to unassigned legs</p>
-      </div>
+      <PageHero
+        eyebrow="Dispatch control"
+        title="Dispatch Console"
+        description="Resolve unassigned legs, compare rider scores, and override ownership decisions with SLA-aware control."
+        meta={[
+          { label: 'Open legs', value: String(filteredLegs.length) },
+          { label: 'Scored riders', value: String(riderScores.length) },
+          { label: 'Current filter', value: legFilter === 'all' ? 'All legs' : legFilter.replace('_', ' ') },
+        ]}
+      />
 
       <div className="grid gap-6 lg:grid-cols-2">
         <Card>

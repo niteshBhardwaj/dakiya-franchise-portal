@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useMutation, useQuery } from '@apollo/client/react'
+import { PageHero } from '@/components/common/PageHero'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -136,10 +137,16 @@ export default function SettingsPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold">Settings</h1>
-        <p className="text-muted-foreground">Franchise configuration and profile</p>
-      </div>
+      <PageHero
+        eyebrow="Configuration"
+        title="Settings"
+        description="Manage franchise identity, manager contact details, capacity thresholds, payout settings, and KYC state."
+        meta={[
+          { label: 'Franchise', value: franchise?.code ?? '-' },
+          { label: 'KYC', value: franchise?.kycStatus ?? 'Pending' },
+          { label: 'Capacity', value: String(franchise?.maxDailyCapacity ?? 0) },
+        ]}
+      />
 
       <Tabs defaultValue="profile">
         <TabsList>

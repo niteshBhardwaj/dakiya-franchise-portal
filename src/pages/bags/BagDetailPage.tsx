@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { useMutation, useQuery } from '@apollo/client/react'
 import { useParams, Link } from '@tanstack/react-router'
 import { ArrowLeft, Lock, Truck, PackageCheck, ScanLine } from 'lucide-react'
+import { PageHero } from '@/components/common/PageHero'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -82,13 +83,23 @@ export default function BagDetailPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center gap-4">
-        <Link to="/bags"><Button variant="ghost" size="icon"><ArrowLeft className="h-4 w-4" /></Button></Link>
-        <div>
-          <h1 className="text-2xl font-bold font-mono">{bag.barcode}</h1>
-          <p className="text-muted-foreground">Transit Bag Detail</p>
-        </div>
-      </div>
+      <PageHero
+        eyebrow="Transit bag detail"
+        title={bag.barcode}
+        description="Manage bag scans, lifecycle transitions, and bag contents from the franchise operations surface."
+        actions={
+          <Link to="/bags">
+            <Button variant="outline" className="rounded-full border-white/80 bg-white/82 text-slate-700 hover:bg-white hover:text-slate-900 dark:border-white/10 dark:bg-white/6 dark:text-slate-200 dark:hover:bg-white/10 dark:hover:text-white">
+              <ArrowLeft className="mr-2 h-4 w-4" /> Back to Bags
+            </Button>
+          </Link>
+        }
+        meta={[
+          { label: 'Status', value: bag.status },
+          { label: 'Parcels', value: String(parcels.length) },
+          { label: 'Origin', value: bag.originFranchiseId },
+        ]}
+      />
 
       <div className="grid gap-6 lg:grid-cols-3">
         <Card>

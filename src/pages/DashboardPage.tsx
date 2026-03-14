@@ -1,6 +1,7 @@
 import { useQuery } from '@apollo/client/react'
 import { BarChart3, Bike, Package, Luggage, Banknote, AlertTriangle, Wallet } from 'lucide-react'
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, AreaChart, Area, Cell } from 'recharts'
+import { PageHero } from '@/components/common/PageHero'
 import { StatCard } from '@/components/common/StatCard'
 import { StatusBadge } from '@/components/common/StatusBadge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -15,10 +16,16 @@ export default function DashboardPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold">Dashboard</h1>
-        <p className="text-muted-foreground">Today's operations at a glance</p>
-      </div>
+      <PageHero
+        eyebrow="Operations overview"
+        title="Dashboard"
+        description="Live hub capacity, rider readiness, wallet health, and recent operational activity in one franchise command surface."
+        meta={[
+          { label: 'Utilization', value: `${capacityPct}%` },
+          { label: 'Parcels at hub', value: String(d.parcelsAtHub) },
+          { label: 'Pending COD', value: paiseToRupees(d.pendingCod) },
+        ]}
+      />
 
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         <StatCard

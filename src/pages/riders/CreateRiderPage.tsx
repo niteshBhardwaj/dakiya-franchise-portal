@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { useMutation } from '@apollo/client/react'
 import { useNavigate, Link } from '@tanstack/react-router'
-import { ArrowLeft } from 'lucide-react'
+import { ArrowLeft, Bike } from 'lucide-react'
+import { PageHero } from '@/components/common/PageHero'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -59,16 +60,21 @@ export default function CreateRiderPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center gap-4">
-        <Link to="/riders"><Button variant="ghost" size="icon"><ArrowLeft className="h-4 w-4" /></Button></Link>
-        <div>
-          <h1 className="text-2xl font-bold">Add Rider</h1>
-          <p className="text-muted-foreground">Register a new rider for your franchise</p>
-        </div>
-      </div>
+      <PageHero
+        eyebrow="Fleet expansion"
+        title="Add Rider"
+        description="Register a rider, define COD limit behavior, and onboard them into the franchise dispatch network."
+        actions={
+          <Link to="/riders">
+            <Button variant="outline" className="rounded-full border-white/80 bg-white/82 text-slate-700 hover:bg-white hover:text-slate-900 dark:border-white/10 dark:bg-white/6 dark:text-slate-200 dark:hover:bg-white/10 dark:hover:text-white">
+              <ArrowLeft className="mr-2 h-4 w-4" /> Back to Riders
+            </Button>
+          </Link>
+        }
+      />
 
       <Card className="max-w-lg">
-        <CardHeader><CardTitle className="text-base">Rider Details</CardTitle></CardHeader>
+        <CardHeader><CardTitle className="text-base"><span className="inline-flex items-center gap-2"><Bike className="h-4 w-4 text-primary" /> Rider Details</span></CardTitle></CardHeader>
         <CardContent>
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="grid grid-cols-2 gap-4">

@@ -1,4 +1,5 @@
 import { useQuery } from '@apollo/client/react'
+import { PageHero } from '@/components/common/PageHero'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Badge } from '@/components/ui/badge'
@@ -12,10 +13,15 @@ export default function SettlementPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold">Settlement</h1>
-        <p className="text-muted-foreground">Payout history and settlement details</p>
-      </div>
+      <PageHero
+        eyebrow="Payout history"
+        title="Settlement"
+        description="Review completed franchise payouts, payout references, and the next expected remittance cycle."
+        meta={[
+          { label: 'Paid this month', value: paiseToRupees(totalPaid) },
+          { label: 'Payout count', value: String(payouts.length) },
+        ]}
+      />
 
       <div className="grid gap-4 md:grid-cols-2">
         <Card>

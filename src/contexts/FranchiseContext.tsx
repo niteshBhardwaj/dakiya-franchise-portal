@@ -1,6 +1,5 @@
 import { createContext, useMemo, useState, type ReactNode } from 'react'
-import { useQuery } from '@apollo/client/react'
-import { GET_FRANCHISE_BY_ID } from '@/graphql/queries/dashboard'
+import { useAuth } from '@/hooks/useAuth'
 
 export interface Franchise {
   id: string
@@ -40,30 +39,13 @@ const DEFAULT_FRANCHISE: Franchise = {
   isActive: true,
 }
 
-interface FranchiseResponse {
-  getFranchiseById: {
-    id: string
-    name: string
-    code: string
-    status: string
-    maxDailyCapacity: number
-    alertThresholdPct: number
-    bypassThresholdPct: number
-  }
-}
-
 export function FranchiseProvider({ children }: { children: ReactNode }) {
+  const { user } = useAuth()
   const [manualFranchise, setManualFranchise] = useState<Franchise | null>(null)
-  const savedUser = localStorage.getItem('franchise_user')
-  const parsedUser = savedUser ? (JSON.parse(savedUser) as { franchiseId?: string }) : null
-  const franchiseId = parsedUser?.franchiseId || DEFAULT_FRANCHISE.id
-  const { data } = useQuery<FranchiseResponse>(GET_FRANCHISE_BY_ID, {
-    variables: { request: { id: franchiseId } },
-  })
 
-  const queryFranchise = useMemo(() => {
-    if (!data?.getFranchiseById) return null
-    const f = data.getFranchiseById
+  const authFranchise = useMemo(() => {
+    if (!user?.franchise) return null
+    const f = user.franchise
     return {
       id: f.id,
       name: f.name,
@@ -72,14 +54,14 @@ export function FranchiseProvider({ children }: { children: ReactNode }) {
       hubName: `${f.name} Hub`,
       city: DEFAULT_FRANCHISE.city,
       state: DEFAULT_FRANCHISE.state,
-      maxDailyCapacity: f.maxDailyCapacity,
-      alertThresholdPct: f.alertThresholdPct,
-      bypassThresholdPct: f.bypassThresholdPct,
+      maxDailyCapacity: DEFAULT_FRANCHISE.maxDailyCapacity,
+      alertThresholdPct: DEFAULT_FRANCHISE.alertThresholdPct,
+      bypassThresholdPct: DEFAULT_FRANCHISE.bypassThresholdPct,
       isActive: f.status === 'ACTIVE',
     }
-  }, [data])
+  }, [user])
 
-  const franchise = manualFranchise ?? queryFranchise ?? DEFAULT_FRANCHISE
+  const franchise = manualFranchise ?? authFranchise ?? DEFAULT_FRANCHISE
 
   const value = useMemo(() => ({ franchise, setFranchise: setManualFranchise }), [franchise])
 

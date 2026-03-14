@@ -4,6 +4,7 @@ import { Link } from '@tanstack/react-router'
 import { type ColumnDef } from '@tanstack/react-table'
 import { Eye, Plus } from 'lucide-react'
 import { DataTable } from '@/components/common/DataTable'
+import { PageHero } from '@/components/common/PageHero'
 import { StatusBadge } from '@/components/common/StatusBadge'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -36,15 +37,23 @@ export default function BagListPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold">Transit Bags</h1>
-          <p className="text-muted-foreground">Manage transit bags for your hub</p>
-        </div>
-        <Link to="/bags/create">
-          <Button><Plus className="mr-2 h-4 w-4" /> Create Bag</Button>
-        </Link>
-      </div>
+      <PageHero
+        eyebrow="Bagging flow"
+        title="Transit Bags"
+        description="Monitor bag lifecycle from open to received, and jump directly into creation or bag detail handling."
+        meta={[
+          { label: 'Total bags', value: String(bags.length) },
+          { label: 'Open', value: String(bags.filter((b) => b.status === 'OPEN').length) },
+          { label: 'Dispatched', value: String(bags.filter((b) => b.status === 'DISPATCHED').length) },
+        ]}
+        actions={
+          <Link to="/bags/create">
+            <Button className="rounded-full">
+              <Plus className="mr-2 h-4 w-4" /> Create Bag
+            </Button>
+          </Link>
+        }
+      />
 
       <Tabs value={tab} onValueChange={setTab}>
         <TabsList>

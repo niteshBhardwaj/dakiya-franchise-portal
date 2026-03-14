@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useMutation, useQuery } from '@apollo/client/react'
 import { CalendarDays, Plus, Trash2 } from 'lucide-react'
+import { PageHero } from '@/components/common/PageHero'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -84,10 +85,15 @@ export default function HolidaysPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold">Holiday Management</h1>
-        <p className="text-muted-foreground">Manage franchise non-operational days</p>
-      </div>
+      <PageHero
+        eyebrow="Calendar control"
+        title="Holiday Management"
+        description="Maintain non-operational days for the franchise so staffing, dispatch, and service promises stay aligned."
+        meta={[
+          { label: 'Franchise', value: franchiseId },
+          { label: 'Configured holidays', value: String(displayHolidays.length) },
+        ]}
+      />
 
       <Card className="max-w-2xl">
         <CardHeader><CardTitle className="text-base flex items-center gap-2"><Plus className="h-4 w-4" /> Add Holiday</CardTitle></CardHeader>

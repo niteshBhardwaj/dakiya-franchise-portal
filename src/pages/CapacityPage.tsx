@@ -1,6 +1,7 @@
 import { useQuery } from '@apollo/client/react'
 import { BarChart3 } from 'lucide-react'
 import { RadialBarChart, RadialBar, ResponsiveContainer, AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip } from 'recharts'
+import { PageHero } from '@/components/common/PageHero'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { StatCard } from '@/components/common/StatCard'
 import { GET_DASHBOARD_OVERVIEW, MOCK_DASHBOARD } from '@/graphql/queries/dashboard'
@@ -17,10 +18,16 @@ export default function CapacityPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold">Capacity Dashboard</h1>
-        <p className="text-muted-foreground">Monitor franchise hub capacity utilization</p>
-      </div>
+      <PageHero
+        eyebrow="Hub capacity"
+        title="Capacity Dashboard"
+        description="Monitor current slot utilization, pressure thresholds, and hourly trend lines before SLA risk turns into backlog."
+        meta={[
+          { label: 'Assigned', value: String(capacity.assigned) },
+          { label: 'Available', value: String(capacity.max - capacity.assigned) },
+          { label: 'Utilization', value: `${pct}%` },
+        ]}
+      />
 
       <div className="grid gap-4 md:grid-cols-3">
         <StatCard title="Assigned Today" value={capacity.assigned} subtitle={`of ${capacity.max} max`} icon={BarChart3} color={pct > 90 ? 'red' : pct > 70 ? 'yellow' : 'green'} />

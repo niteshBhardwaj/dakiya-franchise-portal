@@ -4,6 +4,7 @@ import { Link } from '@tanstack/react-router'
 import { type ColumnDef } from '@tanstack/react-table'
 import { Eye, Plus } from 'lucide-react'
 import { DataTable } from '@/components/common/DataTable'
+import { PageHero } from '@/components/common/PageHero'
 import { StatusBadge } from '@/components/common/StatusBadge'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -44,15 +45,23 @@ export default function RiderListPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold">Riders</h1>
-          <p className="text-muted-foreground">Manage franchise riders</p>
-        </div>
-        <Link to="/riders/create">
-          <Button><Plus className="mr-2 h-4 w-4" /> Add Rider</Button>
-        </Link>
-      </div>
+      <PageHero
+        eyebrow="Field workforce"
+        title="Riders"
+        description="Manage active fleet members, COD risk, delivery performance, and rider availability from one roster view."
+        meta={[
+          { label: 'Total riders', value: String(riders.length) },
+          { label: 'Available', value: String(riders.filter((r) => r.status === 'AVAILABLE').length) },
+          { label: 'On trip', value: String(riders.filter((r) => r.status === 'ON_TRIP').length) },
+        ]}
+        actions={
+          <Link to="/riders/create">
+            <Button className="rounded-full">
+              <Plus className="mr-2 h-4 w-4" /> Add Rider
+            </Button>
+          </Link>
+        }
+      />
 
       <Tabs value={tab} onValueChange={setTab}>
         <TabsList>

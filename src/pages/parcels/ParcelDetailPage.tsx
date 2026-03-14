@@ -2,6 +2,7 @@ import { useMutation, useQuery } from '@apollo/client/react'
 import { useParams } from '@tanstack/react-router'
 import { ArrowLeft, Copy, Scan, UserPlus, Scale, RotateCcw } from 'lucide-react'
 import { Link } from '@tanstack/react-router'
+import { PageHero } from '@/components/common/PageHero'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -123,15 +124,23 @@ export default function ParcelDetailPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center gap-4">
-        <Link to="/parcels">
-          <Button variant="ghost" size="icon"><ArrowLeft className="h-4 w-4" /></Button>
-        </Link>
-        <div>
-          <h1 className="text-2xl font-bold">Parcel {parcel.awb}</h1>
-          <p className="text-muted-foreground">Order #{parcel.orderId}</p>
-        </div>
-      </div>
+      <PageHero
+        eyebrow="Parcel detail"
+        title={`Parcel ${parcel.awb}`}
+        description={`Operational detail view for order ${parcel.orderId}, including status, addresses, leg timeline, and scan history.`}
+        actions={
+          <Link to="/parcels">
+            <Button variant="outline" className="rounded-full border-white/80 bg-white/82 text-slate-700 hover:bg-white hover:text-slate-900 dark:border-white/10 dark:bg-white/6 dark:text-slate-200 dark:hover:bg-white/10 dark:hover:text-white">
+              <ArrowLeft className="mr-2 h-4 w-4" /> Back to Parcels
+            </Button>
+          </Link>
+        }
+        meta={[
+          { label: 'Status', value: parcel.shipmentStatus.replace(/_/g, ' ') },
+          { label: 'Payment', value: parcel.paymentMode },
+          { label: 'SLA', value: formatDate(parcel.slaAt) },
+        ]}
+      />
 
       <div className="grid gap-6 lg:grid-cols-2">
         <div className="space-y-6">

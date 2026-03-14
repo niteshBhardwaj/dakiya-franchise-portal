@@ -3,6 +3,7 @@ import { Link } from '@tanstack/react-router'
 import { type ColumnDef } from '@tanstack/react-table'
 import { Eye, CheckCircle } from 'lucide-react'
 import { DataTable } from '@/components/common/DataTable'
+import { PageHero } from '@/components/common/PageHero'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { formatDateTime } from '@/lib/formatters'
@@ -54,10 +55,15 @@ export default function SlaBreachesPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold">SLA Breaches</h1>
-        <p className="text-muted-foreground">Monitor and resolve service level breaches</p>
-      </div>
+      <PageHero
+        eyebrow="Exception monitor"
+        title="SLA Breaches"
+        description="Track breached service levels, inspect affected orders, and close operational exceptions from a single review surface."
+        meta={[
+          { label: 'Total', value: String(breaches.length) },
+          { label: 'Open', value: String(breaches.filter((breach) => !breach.resolvedAt).length) },
+        ]}
+      />
       <DataTable columns={getColumns(handleResolve)} data={breaches} searchKey="orderId" searchPlaceholder="Search by order ID..." />
     </div>
   )

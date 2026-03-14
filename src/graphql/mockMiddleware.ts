@@ -132,39 +132,59 @@ function upsertRecentScan(orderId: string, awb: string, scanCode: string) {
   ]
 }
 
+function maskContactIdentifier(identifier: string): string {
+  if (identifier.includes('@')) {
+    const [localPart, domain] = identifier.split('@')
+    const visible = localPart.slice(0, 2)
+    return `${visible}${'*'.repeat(Math.max(localPart.length - 2, 1))}@${domain}`
+  }
+
+  const digits = identifier.replace(/\D/g, '')
+  if (digits.length < 4) {
+    return identifier
+  }
+
+  return `${'*'.repeat(Math.max(digits.length - 4, 1))}${digits.slice(-4)}`
+}
+
 export function resolveDemoOperation(operationName: string, variables: GraphqlVariables): Record<string, unknown> | null {
   switch (operationName) {
     case 'FranchiseManagerLogin': {
-      const request = (variables.request as { email?: string; password?: string } | undefined) ?? {}
-      if (request.email !== 'rajesh@dakiya.com' || !request.password) {
+      const request = (variables.request as { contactIdentifier?: string; password?: string } | undefined) ?? {}
+      const identifier = request.contactIdentifier?.trim()
+      const isKnownManager = identifier === 'rajesh@dakiya.com' || identifier === '9999999999'
+      if (!isKnownManager || !request.password) {
         throw new Error('Invalid email or password')
       }
       return {
         franchiseManagerLogin: {
-          token: 'mock-jwt-token-franchise-manager',
-          manager: {
-            id: 'mgr_001',
-            name: 'Rajesh Kumar',
-            email: 'rajesh@dakiya.com',
-            phone: '9999999999',
-            isActive: true,
-            franchiseId: demoFranchise.id,
-            franchise: {
-              id: demoFranchise.id,
-              name: demoFranchise.name,
-              code: demoFranchise.code,
-              status: demoFranchise.status,
-            },
-          },
+          authToken: 'mock-jwt-token-franchise-manager',
+          refreshToken: 'mock-refresh-token-franchise-manager',
         },
       }
     }
-    case 'FranchiseForgotPassword':
+    case 'FranchiseForgotPassword': {
+      const request = (variables.request as { contactIdentifier?: string } | undefined) ?? {}
+      const identifier = request.contactIdentifier?.trim() || ''
+      const isKnownManager = identifier === 'rajesh@dakiya.com' || identifier === '9999999999'
       return {
         franchiseForgotPassword: {
-          message: 'If your account exists, OTP has been sent.',
+          token: isKnownManager ? 'mock-otp-session-token' : '',
+          contactIdentifier: identifier ? maskContactIdentifier(identifier) : null,
         },
       }
+    }
+    case 'VerifyOtp': {
+      const request = (variables.request as { token?: string; code?: number } | undefined) ?? {}
+      if (!request.token || request.code !== 123456) {
+        throw new Error('Invalid OTP')
+      }
+      return {
+        verifyOtp: {
+          token: 'mock-verified-reset-token',
+        },
+      }
+    }
     case 'FranchiseResetPassword': {
       const request = (variables.request as { token?: string; password?: string } | undefined) ?? {}
       if (!request.token || !request.password || request.password.length < 6) {
@@ -176,6 +196,12 @@ export function resolveDemoOperation(operationName: string, variables: GraphqlVa
         },
       }
     }
+    case 'FranchiseLogout':
+      return {
+        franchiseLogout: {
+          message: 'Logged out successfully',
+        },
+      }
     case 'FranchiseMe':
       return {
         franchiseMe: {

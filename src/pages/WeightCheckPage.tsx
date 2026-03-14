@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useMutation, useQuery } from '@apollo/client/react'
 import { Scale, Search, CheckCircle, AlertTriangle } from 'lucide-react'
+import { PageHero } from '@/components/common/PageHero'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -62,10 +63,15 @@ export default function WeightCheckPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold">Weight Check</h1>
-        <p className="text-muted-foreground">Weigh parcels and record reconciliation</p>
-      </div>
+      <PageHero
+        eyebrow="Reconciliation"
+        title="Weight Check"
+        description="Search a parcel, compare measured dimensions against the declared values, and capture overweight adjustments."
+        meta={[
+          { label: 'Parcel loaded', value: selectedParcel ? selectedParcel.awb : 'Awaiting search' },
+          { label: 'Variance', value: result ? formatWeight(result.diff) : '-' },
+        ]}
+      />
 
       <Card className="max-w-2xl">
         <CardHeader><CardTitle className="text-base flex items-center gap-2"><Scale className="h-4 w-4" /> Parcel Weight Check</CardTitle></CardHeader>

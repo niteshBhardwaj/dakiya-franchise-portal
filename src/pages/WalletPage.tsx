@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useQuery } from '@apollo/client/react'
 import { Wallet, ArrowDownRight, ArrowUpRight, MinusCircle } from 'lucide-react'
 import { type ColumnDef } from '@tanstack/react-table'
+import { PageHero } from '@/components/common/PageHero'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { DataTable } from '@/components/common/DataTable'
 import { StatusBadge } from '@/components/common/StatusBadge'
@@ -48,10 +49,16 @@ export default function WalletPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold">Wallet & Settlement</h1>
-        <p className="text-muted-foreground">Financial overview and transactions</p>
-      </div>
+      <PageHero
+        eyebrow="Finance desk"
+        title="Wallet & Settlement"
+        description="Review balance, COD liability, commission buildup, and transaction movement across the franchise ledger."
+        meta={[
+          { label: 'Balance', value: paiseToRupees(wallet.balance) },
+          { label: 'Net payout', value: paiseToRupees(wallet.netPayout) },
+          { label: 'Security deposit', value: paiseToRupees(wallet.securityDeposit) },
+        ]}
+      />
 
       <div className="grid gap-4 md:grid-cols-4">
         <Card>

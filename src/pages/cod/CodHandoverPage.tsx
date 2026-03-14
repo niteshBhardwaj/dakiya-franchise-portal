@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useMutation, useQuery } from '@apollo/client/react'
 import { Link } from '@tanstack/react-router'
 import { ArrowLeft, CheckCircle } from 'lucide-react'
+import { PageHero } from '@/components/common/PageHero'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -58,13 +59,22 @@ export default function CodHandoverPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center gap-4">
-        <Link to="/cod"><Button variant="ghost" size="icon"><ArrowLeft className="h-4 w-4" /></Button></Link>
-        <div>
-          <h1 className="text-2xl font-bold">COD Handover</h1>
-          <p className="text-muted-foreground">Process cash collection from riders</p>
-        </div>
-      </div>
+      <PageHero
+        eyebrow="Cash collection"
+        title="COD Handover"
+        description="Select a rider, verify delivered orders, and close the cash handover with franchise-level attribution."
+        actions={
+          <Link to="/cod">
+            <Button variant="outline" className="rounded-full border-white/80 bg-white/82 text-slate-700 hover:bg-white hover:text-slate-900 dark:border-white/10 dark:bg-white/6 dark:text-slate-200 dark:hover:bg-white/10 dark:hover:text-white">
+              <ArrowLeft className="mr-2 h-4 w-4" /> Back to COD
+            </Button>
+          </Link>
+        }
+        meta={[
+          { label: 'Riders pending', value: String(codPending.length) },
+          { label: 'Selected total', value: paiseToRupees(selectedTotal) },
+        ]}
+      />
 
       <Card className="max-w-2xl">
         <CardHeader><CardTitle className="text-base">Select Rider</CardTitle></CardHeader>
